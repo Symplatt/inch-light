@@ -397,16 +397,92 @@ class AppProvider with ChangeNotifier, WidgetsBindingObserver {
   MealData get meals => _meals;
   Future<void> _mealWrite = Future.value();
 
-  Future<void> updateMeals(MealData Function(MealData) update) {
+  List<({String parentId, MealDish item, int index, DateTime deletedAt})>
+  _recentMealDeletions = [];
+
+  int get recoverableMealCount => _recentMealDeletions
+      .where((entry) => _recoverable(entry.deletedAt))
+      .length;
+
+  Future<int> restoreRecentMealItems() async {
+    var count = 0;
+    await updateMeals((data) {
+      var next = data;
+      for (final entry in _recentMealDeletions.reversed) {
+        if (!_recoverable(entry.deletedAt)) continue;
+        final parent = next.menus
+            .where((p) => p.id == entry.parentId)
+            .firstOrNull;
+        if (parent == null ||
+            parent.dishes.any((item) => item.id == entry.item.id))
+          continue;
+        final items = [...parent.dishes];
+        items.insert(entry.index.clamp(0, items.length), entry.item);
+        next = next.replace(parent.withDishes(items));
+        count++;
+      }
+      return next;
+    });
+    return count;
+  }
+
+  Future<void> updateMeals(
+    MealData Function(MealData) update, {
+    bool rememberDeletions = false,
+    bool clearRecovery = false,
+  }) {
+    // Save live data and recovery copies together; failed writes change neither.
     final write = _mealWrite.then((_) async {
       await ready;
       final next = update(_meals);
+      final parents = next.menus.map((p) => p.id).toSet();
+      final live = next.menus
+          .expand((p) => p.dishes)
+          .map((item) => item.id)
+          .toSet();
+      final recent = _recentMealDeletions
+          .where(
+            (entry) =>
+                !clearRecovery &&
+                _recoverable(entry.deletedAt) &&
+                parents.contains(entry.parentId) &&
+                !live.contains(entry.item.id),
+          )
+          .toList();
+      if (rememberDeletions) {
+        for (final parent in _meals.menus) {
+          if (!parents.contains(parent.id)) continue;
+          for (var index = parent.dishes.length - 1; index >= 0; index--) {
+            final item = parent.dishes[index];
+            if (!live.contains(item.id))
+              recent.add((
+                parentId: parent.id,
+                item: item,
+                index: index,
+                deletedAt: _journalNow(),
+              ));
+          }
+        }
+      }
+      final encoded = jsonEncode({
+        ...next.toJson(),
+        'recentlyDeleted': [
+          for (final entry in recent)
+            {
+              'parentId': entry.parentId,
+              'item': entry.item.toJson(),
+              'index': entry.index,
+              'deletedAt': entry.deletedAt.toIso8601String(),
+            },
+        ],
+      });
       final prefs = await SharedPreferences.getInstance();
-      if (!await prefs.setString('meal_menus', jsonEncode(next.toJson()))) {
+      if (!await prefs.setString('meal_menus', encoded)) {
         throw StateError('菜单保存失败，请重试');
       }
       _meals = next;
-      notifyListeners();
+      _recentMealDeletions = recent;
+      if (!_disposed) notifyListeners();
     });
     _mealWrite = write.catchError((Object _) {});
     return write;
@@ -416,16 +492,92 @@ class AppProvider with ChangeNotifier, WidgetsBindingObserver {
   ProjectUpdatesData get projectUpdates => _projectUpdates;
   Future<void> _projectUpdatesWrite = Future.value();
 
-  Future<void> updateProjectUpdates(ProjectUpdatesData Function(ProjectUpdatesData) update) {
+  List<({String parentId, ProjectUpdate item, int index, DateTime deletedAt})>
+  _recentProjectUpdateDeletions = [];
+
+  int get recoverableProjectUpdateCount => _recentProjectUpdateDeletions
+      .where((entry) => _recoverable(entry.deletedAt))
+      .length;
+
+  Future<int> restoreRecentProjectUpdateItems() async {
+    var count = 0;
+    await updateProjectUpdates((data) {
+      var next = data;
+      for (final entry in _recentProjectUpdateDeletions.reversed) {
+        if (!_recoverable(entry.deletedAt)) continue;
+        final parent = next.projects
+            .where((p) => p.id == entry.parentId)
+            .firstOrNull;
+        if (parent == null ||
+            parent.updates.any((item) => item.id == entry.item.id))
+          continue;
+        final items = [...parent.updates];
+        items.insert(entry.index.clamp(0, items.length), entry.item);
+        next = next.replace(parent.withUpdates(items));
+        count++;
+      }
+      return next;
+    });
+    return count;
+  }
+
+  Future<void> updateProjectUpdates(
+    ProjectUpdatesData Function(ProjectUpdatesData) update, {
+    bool rememberDeletions = false,
+    bool clearRecovery = false,
+  }) {
+    // Save live data and recovery copies together; failed writes change neither.
     final write = _projectUpdatesWrite.then((_) async {
       await ready;
       final next = update(_projectUpdates);
+      final parents = next.projects.map((p) => p.id).toSet();
+      final live = next.projects
+          .expand((p) => p.updates)
+          .map((item) => item.id)
+          .toSet();
+      final recent = _recentProjectUpdateDeletions
+          .where(
+            (entry) =>
+                !clearRecovery &&
+                _recoverable(entry.deletedAt) &&
+                parents.contains(entry.parentId) &&
+                !live.contains(entry.item.id),
+          )
+          .toList();
+      if (rememberDeletions) {
+        for (final parent in _projectUpdates.projects) {
+          if (!parents.contains(parent.id)) continue;
+          for (var index = parent.updates.length - 1; index >= 0; index--) {
+            final item = parent.updates[index];
+            if (!live.contains(item.id))
+              recent.add((
+                parentId: parent.id,
+                item: item,
+                index: index,
+                deletedAt: _journalNow(),
+              ));
+          }
+        }
+      }
+      final encoded = jsonEncode({
+        ...next.toJson(),
+        'recentlyDeleted': [
+          for (final entry in recent)
+            {
+              'parentId': entry.parentId,
+              'item': entry.item.toJson(),
+              'index': entry.index,
+              'deletedAt': entry.deletedAt.toIso8601String(),
+            },
+        ],
+      });
       final prefs = await SharedPreferences.getInstance();
-      if (!await prefs.setString('project_updates', jsonEncode(next.toJson()))) {
+      if (!await prefs.setString('project_updates', encoded)) {
         throw StateError('项目更新保存失败，请重试');
       }
       _projectUpdates = next;
-      notifyListeners();
+      _recentProjectUpdateDeletions = recent;
+      if (!_disposed) notifyListeners();
     });
     _projectUpdatesWrite = write.catchError((Object _) {});
     return write;
@@ -435,7 +587,9 @@ class AppProvider with ChangeNotifier, WidgetsBindingObserver {
   AcademicPeersData get academicPeers => _academicPeers;
   Future<void> _academicPeersWrite = Future.value();
 
-  Future<void> updateAcademicPeers(AcademicPeersData Function(AcademicPeersData) update) {
+  Future<void> updateAcademicPeers(
+    AcademicPeersData Function(AcademicPeersData) update,
+  ) {
     final write = _academicPeersWrite.then((_) async {
       await ready;
       final next = update(_academicPeers);
@@ -597,6 +751,7 @@ class AppProvider with ChangeNotifier, WidgetsBindingObserver {
     await prefs.setString('last_tool', value);
     _lastTool = value;
   }
+
   String? _lastJournalCollection;
   String? get lastJournalCollection =>
       _journalCollections.any((c) => c.id == _lastJournalCollection)
@@ -818,19 +973,81 @@ class AppProvider with ChangeNotifier, WidgetsBindingObserver {
     _preferences = prefs;
     _loadPreferences(prefs);
     final mealJson = prefs.getString('meal_menus');
-    if (mealJson != null) _meals = MealData.fromJson(jsonDecode(mealJson) as Map<String, dynamic>);
+    if (mealJson != null)
+      _meals = MealData.fromJson(jsonDecode(mealJson) as Map<String, dynamic>);
+    if (mealJson != null) {
+      final saved = jsonDecode(mealJson) as Map<String, dynamic>;
+      for (final raw in saved['recentlyDeleted'] as List? ?? const []) {
+        try {
+          final deletedAt = DateTime.parse(raw['deletedAt'] as String);
+          final parentId = raw['parentId'] as String;
+          final item = MealDish.fromJson(
+            Map<String, dynamic>.from(raw['item'] as Map),
+          );
+          if (_recoverable(deletedAt) &&
+              _meals.menus.any(
+                (p) =>
+                    p.id == parentId &&
+                    !p.dishes.any((live) => live.id == item.id),
+              )) {
+            _recentMealDeletions.add((
+              parentId: parentId,
+              item: item,
+              index: raw['index'] as int,
+              deletedAt: deletedAt,
+            ));
+          }
+        } catch (_) {
+          // Invalid recovery copies must not prevent loading live data.
+        }
+      }
+    }
     final projectUpdatesJson = prefs.getString('project_updates');
     if (projectUpdatesJson != null) {
-      _projectUpdates = ProjectUpdatesData.fromJson(jsonDecode(projectUpdatesJson) as Map<String, dynamic>);
+      _projectUpdates = ProjectUpdatesData.fromJson(
+        jsonDecode(projectUpdatesJson) as Map<String, dynamic>,
+      );
+    }
+    if (projectUpdatesJson != null) {
+      final saved = jsonDecode(projectUpdatesJson) as Map<String, dynamic>;
+      for (final raw in saved['recentlyDeleted'] as List? ?? const []) {
+        try {
+          final deletedAt = DateTime.parse(raw['deletedAt'] as String);
+          final parentId = raw['parentId'] as String;
+          final item = ProjectUpdate.fromJson(
+            Map<String, dynamic>.from(raw['item'] as Map),
+          );
+          if (_recoverable(deletedAt) &&
+              _projectUpdates.projects.any(
+                (p) =>
+                    p.id == parentId &&
+                    !p.updates.any((live) => live.id == item.id),
+              )) {
+            _recentProjectUpdateDeletions.add((
+              parentId: parentId,
+              item: item,
+              index: raw['index'] as int,
+              deletedAt: deletedAt,
+            ));
+          }
+        } catch (_) {
+          // Invalid recovery copies must not prevent loading live data.
+        }
+      }
     }
     // The user requested clearing all pre-3.21 update records once. Persist
     // the marker only after the cleared data, so retries stay idempotent.
     if (prefs.getBool('project_updates_321_reset') != true) {
       final cleared = ProjectUpdatesData(
-        projects: _projectUpdates.projects.map((p) => p.withUpdates([])).toList(),
+        projects: _projectUpdates.projects
+            .map((p) => p.withUpdates([]))
+            .toList(),
         selectedId: _projectUpdates.selectedId,
       );
-      if (!await prefs.setString('project_updates', jsonEncode(cleared.toJson()))) {
+      if (!await prefs.setString(
+        'project_updates',
+        jsonEncode(cleared.toJson()),
+      )) {
         throw StateError('清空旧更新记录失败');
       }
       _projectUpdates = cleared;
@@ -840,11 +1057,15 @@ class AppProvider with ChangeNotifier, WidgetsBindingObserver {
     }
     final academicPeersJson = prefs.getString('academic_peers');
     if (academicPeersJson != null) {
-      _academicPeers = AcademicPeersData.fromJson(jsonDecode(academicPeersJson) as Map<String, dynamic>);
+      _academicPeers = AcademicPeersData.fromJson(
+        jsonDecode(academicPeersJson) as Map<String, dynamic>,
+      );
     }
     final lastTimeJson = prefs.getString('last_time');
     if (lastTimeJson != null) {
-      _lastTime = LastTimeData.fromJson(jsonDecode(lastTimeJson) as Map<String, dynamic>);
+      _lastTime = LastTimeData.fromJson(
+        jsonDecode(lastTimeJson) as Map<String, dynamic>,
+      );
     }
     final workLogJson = prefs.getString('work_log');
     if (workLogJson != null) {
@@ -1045,12 +1266,18 @@ class AppProvider with ChangeNotifier, WidgetsBindingObserver {
       ].any(data.containsKey)) {
         return false;
       }
-      final meals = data.containsKey('meal_menus') ? MealData.fromJson(Map<String, dynamic>.from(data['meal_menus'])) : null;
+      final meals = data.containsKey('meal_menus')
+          ? MealData.fromJson(Map<String, dynamic>.from(data['meal_menus']))
+          : null;
       final projectUpdates = data.containsKey('project_updates')
-          ? ProjectUpdatesData.fromJson(Map<String, dynamic>.from(data['project_updates']))
+          ? ProjectUpdatesData.fromJson(
+              Map<String, dynamic>.from(data['project_updates']),
+            )
           : null;
       final academicPeers = data.containsKey('academic_peers')
-          ? AcademicPeersData.fromJson(Map<String, dynamic>.from(data['academic_peers']))
+          ? AcademicPeersData.fromJson(
+              Map<String, dynamic>.from(data['academic_peers']),
+            )
           : null;
       final lastTime = data.containsKey('last_time')
           ? LastTimeData.fromJson(Map<String, dynamic>.from(data['last_time']))
@@ -1109,9 +1336,11 @@ class AppProvider with ChangeNotifier, WidgetsBindingObserver {
       if (data.containsKey('journal_collections')) {
         await _persistJournalCollections(journalCollections);
       }
-      if (meals != null) await updateMeals((_) => meals);
-      if (projectUpdates != null) await updateProjectUpdates((_) => projectUpdates);
-      if (academicPeers != null) await updateAcademicPeers((_) => academicPeers);
+      if (meals != null) await updateMeals((_) => meals, clearRecovery: true);
+      if (projectUpdates != null)
+        await updateProjectUpdates((_) => projectUpdates, clearRecovery: true);
+      if (academicPeers != null)
+        await updateAcademicPeers((_) => academicPeers);
       if (lastTime != null) await updateLastTime((_) => lastTime);
       if (workLog != null)
         await updateWorkLog((_) => workLog, rememberDeletions: false);
@@ -1197,6 +1426,7 @@ class AppProvider with ChangeNotifier, WidgetsBindingObserver {
     bool deadlineBlue = false,
     String? collectionId,
     List<String> tags = const [],
+    int position = 0,
   }) {
     _normalTasks.add(
       TaskItem(
@@ -1207,6 +1437,8 @@ class AppProvider with ChangeNotifier, WidgetsBindingObserver {
         deadlineBlue: deadlineBlue,
         collectionId: collectionId,
         tags: tags,
+        isPinned: position < 0,
+        isBottom: position > 0,
       ),
     );
     _saveData();
@@ -1379,6 +1611,15 @@ class AppProvider with ChangeNotifier, WidgetsBindingObserver {
   Set<String> _lastCalendarAlertIds = {};
   void _maintainData() {
     if (_disposed) return;
+    final toolRecoveredCount =
+        _recentMealDeletions.length + _recentProjectUpdateDeletions.length;
+    _recentMealDeletions.removeWhere((entry) => !_recoverable(entry.deletedAt));
+    _recentProjectUpdateDeletions.removeWhere(
+      (entry) => !_recoverable(entry.deletedAt),
+    );
+    final toolRecoveryChanged =
+        toolRecoveredCount !=
+        _recentMealDeletions.length + _recentProjectUpdateDeletions.length;
     final recoveredCount = _recentlyDeleted.length;
     _recentlyDeleted.removeWhere((_, item) => !_recoverable(item.deletedAt));
     final now = _now();
@@ -1414,7 +1655,8 @@ class AppProvider with ChangeNotifier, WidgetsBindingObserver {
     if (dataChanged) _saveData();
     if (dataChanged ||
         alertsChanged ||
-        recoveredCount != _recentlyDeleted.length) {
+        recoveredCount != _recentlyDeleted.length ||
+        toolRecoveryChanged) {
       notifyListeners();
     } else if (_backupDay != workLogDateKey(now) &&
         !(_backupTimer?.isActive ?? false)) {

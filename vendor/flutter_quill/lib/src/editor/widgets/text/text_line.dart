@@ -689,11 +689,18 @@ class _TextLineState extends State<TextLine> {
       final codeStyle = defaultStyles.inlineCode!.styleFor(lineStyle);
       final size = codeStyle.fontSize;
       final bodySize = _getLineStyle(defaultStyles).fontSize;
+      // Retain the existing adjustment, then compare the displayed sizes.
+      final displayedSize =
+          size != null && bodySize != null && bodySize - size >= 2
+          ? size + 1
+          : size;
       res = _merge(
         res,
-        size != null && bodySize != null && bodySize - size >= 2
-            ? codeStyle.copyWith(fontSize: size + 1)
-            : codeStyle,
+        displayedSize != null &&
+                bodySize != null &&
+                bodySize - displayedSize >= 2
+            ? codeStyle.copyWith(fontSize: displayedSize + 1)
+            : codeStyle.copyWith(fontSize: displayedSize),
       );
     }
 
@@ -1612,8 +1619,8 @@ class RenderEditableTextLine extends RenderEditableBox {
               rect.center.dy + scaledFontSize * 0.10 - height / 2,
             );
             final top =
-                alignedTop - extraPadding - (canShiftCode ? 5 : 4) * pixel;
-            final bottom = alignedTop + height + extraPadding + 2 * pixel;
+                alignedTop - extraPadding - (canShiftCode ? 7 : 6) * pixel;
+            final bottom = alignedTop + height + extraPadding + 3 * pixel;
             if (inlineCodeStyle.radius == null) {
               final paintRect = Rect.fromLTRB(left, top, right, bottom);
               context.canvas.drawRect(paintRect, paint);

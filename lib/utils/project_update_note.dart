@@ -92,10 +92,7 @@ JournalEntry projectUpdateNote(UpdateProject project, ProjectUpdate update) {
 }
 
 String projectUpdateToMarkdown(UpdateProject project, ProjectUpdate update) {
-  return _projectUpdateMarkdown(
-    project,
-    update,
-  ).split('\n').where((line) => line.trim().isNotEmpty).join('\n');
+  return _projectUpdateMarkdown(project, update).trim();
 }
 
 String _projectUpdateMarkdown(UpdateProject project, ProjectUpdate update) {
@@ -137,7 +134,7 @@ String _exportMarkdown(JournalEntry note, {bool grouped = false}) {
   );
 }
 
-// Plain-text numbering keeps item hierarchy independent of Markdown lists.
+// Bold numbering keeps item hierarchy independent of Markdown list rendering.
 String _numberUpdateBody(String body, int number) {
   final listMarker = RegExp(r'^\s*(?:\d+\. |[-*] (?:\[[ x]\] )?)(.*)$');
   final lines = body.trim().split('\n');
@@ -156,7 +153,10 @@ String _numberUpdateBody(String body, int number) {
     final match = listMarker.firstMatch(line);
     if (match != null) {
       flushProse();
-      paragraphs.add('$number.${++childNumber} ${match[1]}');
+      paragraphs.add('**$number.${++childNumber}** ${match[1]}');
+    } else if (line.trim().isEmpty) {
+      // Paragraph separators are structural in Typora and other Markdown readers.
+      flushProse();
     } else if (line.trim().isNotEmpty) {
       // Tables, headings and quotes retain their block boundaries and syntax.
       if (RegExp(r'^(?:\||#{1,6} |>|---$|<div|</div>)').hasMatch(line)) {
@@ -175,7 +175,10 @@ String _numberUpdateBody(String body, int number) {
   }
   flushProse();
   final text = paragraphs.join('\n\n');
-  return hasList && listMarker.hasMatch(lines.first)
-      ? '$number\n$text'
-      : '$number $text';
+  final startsWithBlock = RegExp(
+    r'^(?:\||#{1,6} |>|---$|<div)',
+  ).hasMatch(lines.first);
+  return (hasList && listMarker.hasMatch(lines.first)) || startsWithBlock
+      ? '**$number**\n\n$text'
+      : '**$number** $text';
 }

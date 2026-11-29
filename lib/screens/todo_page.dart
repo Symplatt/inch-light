@@ -958,6 +958,7 @@ class _TodoPageState extends State<TodoPage> {
     final tagController = TextEditingController();
     bool isDaily = false;
     bool isCollection = false;
+    int position = 0;
     DateTime? selectedDeadline;
     bool deadlineBlue = false;
     List<String> tags = [];
@@ -984,9 +985,38 @@ class _TodoPageState extends State<TodoPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    "新建",
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w400),
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          '新建',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                      ),
+                      if (!isDaily && !isCollection)
+                        for (final target in [-1, 1])
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(0, 40),
+                              padding: EdgeInsets.only(
+                                left: 8,
+                                right: target == 1 ? 0 : 8,
+                              ),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            onPressed: () => setState(
+                              () => position = position == target ? 0 : target,
+                            ),
+                            child: Text(
+                              target < 0
+                                  ? (position < 0 ? '取消置顶' : '置顶')
+                                  : (position > 0 ? '取消置底' : '置底'),
+                            ),
+                          ),
+                    ],
                   ),
                   const SizedBox(height: 20),
                   if (collectionId == null)
@@ -1207,6 +1237,7 @@ class _TodoPageState extends State<TodoPage> {
                               deadlineBlue: deadlineBlue,
                               collectionId: collectionId,
                               tags: tags,
+                              position: position,
                             );
                           }
                           Navigator.pop(context);

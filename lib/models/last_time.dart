@@ -141,12 +141,29 @@ class LastTimeItem {
 }
 
 class LastTimeData {
-  LastTimeData({List<LastTimeItem> items = const []})
-    : items = List.unmodifiable(items);
+  LastTimeData({
+    List<LastTimeItem> items = const [],
+    this.lastCategory,
+    this.lastRange = false,
+  }) : items = List.unmodifiable(items);
   final List<LastTimeItem> items;
+  final String? lastCategory;
+  final bool lastRange;
+
+  LastTimeData copyWith({
+    List<LastTimeItem>? items,
+    String? lastCategory,
+    bool? lastRange,
+  }) => LastTimeData(
+    items: items ?? this.items,
+    lastCategory: lastCategory ?? this.lastCategory,
+    lastRange: lastRange ?? this.lastRange,
+  );
 
   Map<String, dynamic> toJson() => {
     'items': items.map((i) => i.toJson()).toList(),
+    'lastCategory': lastCategory,
+    'lastRange': lastRange,
   };
 
   factory LastTimeData.fromJson(Map<String, dynamic> json) {
@@ -156,6 +173,11 @@ class LastTimeData {
     if (items.map((i) => i.id).toSet().length != items.length) {
       throw const FormatException('Duplicate last-time item');
     }
-    return LastTimeData(items: items);
+    final category = json['lastCategory'] as String?;
+    return LastTimeData(
+      items: items,
+      lastCategory: lastTimeCategories.contains(category) ? category : null,
+      lastRange: json['lastRange'] == true,
+    );
   }
 }

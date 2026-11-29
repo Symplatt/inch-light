@@ -13,6 +13,8 @@ import '../models/project_updates.dart';
 import '../providers/app_provider.dart';
 import '../utils/journal_sort.dart';
 import '../widgets/app_dialog.dart';
+import '../widgets/journal_export_icon.dart';
+import '../widgets/tool_restore.dart';
 import '../widgets/swipe_delete_card.dart';
 import '../widgets/tool_edit_dialog.dart';
 
@@ -121,7 +123,25 @@ class _ProjectUpdatesPageState extends State<ProjectUpdatesPage> {
       context: context,
       builder: (ctx) => AppAlertDialog(
         constraints: appListDialogConstraints,
-        title: const Text('切换项目'),
+        titlePadding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextButton.icon(
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                padding: EdgeInsets.zero,
+                alignment: Alignment.centerLeft,
+                foregroundColor: AppColors.textGrey,
+              ),
+              onPressed: () => Navigator.pop(ctx, (id: '', action: 'add')),
+              icon: const Icon(Icons.add, size: 20),
+              label: const Text('新增项目'),
+            ),
+            const SizedBox(height: 8),
+            const Text('切换项目'),
+          ],
+        ),
         contentPadding: appSelectionContentPadding,
         content: SizedBox(
           width: 320,
@@ -165,6 +185,10 @@ class _ProjectUpdatesPageState extends State<ProjectUpdatesPage> {
       ),
     );
     if (result == null || !mounted) return;
+    if (result.action == 'add') {
+      _editProject();
+      return;
+    }
     final project = data.projects.firstWhere((p) => p.id == result.id);
     switch (result.action) {
       case 'edit':
@@ -225,45 +249,54 @@ class _ProjectUpdatesPageState extends State<ProjectUpdatesPage> {
     return Scaffold(
       appBar: AppBar(
         leading: BackButton(onPressed: widget.onBack),
-        title: project == null
-            ? const Text('歪脖扣腚')
-            : OutlinedButton(
-                onPressed: _projects,
-                onLongPress: () => _editProject(project),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.textDark,
-                  backgroundColor: AppColors.surface,
-                  side: const BorderSide(color: Color(0xFFE7E8EB)),
-                  shape: const StadiumBorder(),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
+        title: OutlinedButton(
+          onPressed: _projects,
+          onLongPress: project == null ? null : () => _editProject(project),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppColors.textDark,
+            backgroundColor: AppColors.surface,
+            side: const BorderSide(color: Color(0xFFE7E8EB)),
+            shape: const StadiumBorder(),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  project?.name ?? '歪脖扣腚',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w400,
                   ),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        project.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w400,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    const Icon(
-                      Icons.expand_more,
-                      size: 18,
-                      color: AppColors.textGrey,
-                    ),
-                  ],
-                ),
               ),
+              const SizedBox(width: 4),
+              const Icon(
+                Icons.expand_more,
+                size: 18,
+                color: AppColors.textGrey,
+              ),
+            ],
+          ),
+        ),
         actions: [
+          if (provider.recoverableProjectUpdateCount > 0)
+            SizedBox(
+              width: 40,
+              child: IconButton(
+                tooltip: '恢复',
+                onPressed: () => restoreToolItems(
+                  context,
+                  count: provider.recoverableProjectUpdateCount,
+                  noun: '更新记录',
+                  restore: provider.restoreRecentProjectUpdateItems,
+                ),
+                icon: const JournalActionIcon(JournalActionSymbol.restore),
+              ),
+            ),
           SizedBox(
             width: 40,
             child: IconButton(
@@ -272,14 +305,6 @@ class _ProjectUpdatesPageState extends State<ProjectUpdatesPage> {
                   ? null
                   : () => _clearUpdates(project),
               icon: const Icon(Icons.playlist_remove),
-            ),
-          ),
-          SizedBox(
-            width: 40,
-            child: IconButton(
-              tooltip: '新增项目',
-              onPressed: _editProject,
-              icon: const Icon(Icons.playlist_add),
             ),
           ),
           SizedBox(
@@ -336,7 +361,7 @@ class _ProjectUpdatesPageState extends State<ProjectUpdatesPage> {
                                 .toList(),
                           ),
                         );
-                      }),
+                      }, rememberDeletions: true),
                       child: Material(
                         color: update.completed
                             ? const Color(0xFFF0F1F3)

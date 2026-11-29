@@ -415,6 +415,25 @@ class _JournalPageState extends State<_JournalView>
     }
   }
 
+  Future<void> _exportSelected() async {
+    if (_selected.isEmpty || _batchBusy) return;
+    FocusScope.of(context).unfocus();
+    final entries = context
+        .read<AppProvider>()
+        .journalEntries
+        .where((entry) => _selected.contains(entry.id))
+        .toList();
+    setState(() => _batchBusy = true);
+    try {
+      await copyText(journalCollectionToMarkdown(entries));
+      _error('已复制 ${entries.length} 篇笔记的 Markdown');
+    } catch (_) {
+      _error('复制失败，请重试');
+    } finally {
+      if (mounted) setState(() => _batchBusy = false);
+    }
+  }
+
   void _selectCollection(String? id) {
     FocusScope.of(context).unfocus();
     context.read<AppProvider>().setLastJournalCollection(id);
@@ -719,6 +738,14 @@ class _JournalPageState extends State<_JournalView>
               : null,
           title: Text(_selecting ? '已选 ${_selected.length} 项' : '记录'),
           actions: [
+            if (_selecting)
+              IconButton(
+                tooltip: '导出所选 Markdown',
+                onPressed: _selected.isEmpty || _batchBusy
+                    ? null
+                    : _exportSelected,
+                icon: const JournalExportIcon(multiple: true),
+              ),
             if (_selecting)
               IconButton(
                 tooltip: '全选',

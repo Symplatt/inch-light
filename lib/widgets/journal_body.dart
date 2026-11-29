@@ -40,7 +40,7 @@ quill.DefaultStyles journalStyles({
   quill.DefaultTextBlockStyle heading(double size, double top) {
     final base = block(size * fontSize / 18);
     return base.copyWith(
-      style: base.style.copyWith(fontWeight: FontWeight.w700),
+      style: base.style.copyWith(fontWeight: FontWeight.w600),
       verticalSpacing: quill.VerticalSpacing(top, paragraphSpacing),
     );
   }
@@ -82,9 +82,9 @@ quill.DefaultStyles journalStyles({
       ),
       numberPointWidthBuilder: (_, _) => 24,
     ),
-    h1: heading(26, 48),
-    h2: heading(23, 32),
-    h3: heading(20, 16),
+    h1: heading(25, 48),
+    h2: heading(22, 32),
+    h3: heading(19, 16),
   );
 }
 
@@ -125,7 +125,7 @@ InlineSpan journalSpan(
   }
   final line = node is quill.Line ? node : node.parent;
   if (line?.style.attributes['header'] != null) {
-    style = style?.copyWith(fontWeight: FontWeight.w700);
+    style = style?.copyWith(fontWeight: FontWeight.w600);
   } else if (node.style.attributes['bold']?.value == false) {
     style = style?.copyWith(fontWeight: FontWeight.w400);
   }

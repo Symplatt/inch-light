@@ -33,21 +33,6 @@ class ProjectUpdateEditorPage extends StatefulWidget {
 
 class _ProjectUpdateEditorPageState extends State<ProjectUpdateEditorPage> {
   static const _defaultTitle = '版本更新';
-  static final _defaultTitlePattern = RegExp(r'^版本更新(?:\([0-9]+\))?$');
-
-  String _nextDefaultTitle(UpdateProject project) {
-    final number =
-        1 +
-        project.updates
-            .where(
-              (update) =>
-                  update.id != _id &&
-                  _defaultTitlePattern.hasMatch(update.version),
-            )
-            .length;
-    return number == 1 ? _defaultTitle : '$_defaultTitle($number)';
-  }
-
   late final _title = TextEditingController(text: widget.update?.version ?? '');
   final _titleFocus = FocusNode(canRequestFocus: false);
   late final _id = widget.update?.id ?? const Uuid().v4();
@@ -113,11 +98,7 @@ class _ProjectUpdateEditorPageState extends State<ProjectUpdateEditorPage> {
       final current = project.updates
           .where((update) => update.id == _id)
           .firstOrNull;
-      final title = enteredTitle.isNotEmpty
-          ? enteredTitle
-          : current != null && _defaultTitlePattern.hasMatch(current.version)
-          ? current.version
-          : _nextDefaultTitle(project);
+      final title = enteredTitle.isNotEmpty ? enteredTitle : _defaultTitle;
       final items = [...?current?.items];
       final legacy =
           legacyNote ??
@@ -575,7 +556,7 @@ class _ProjectUpdateEditorPageState extends State<ProjectUpdateEditorPage> {
     padding: const EdgeInsets.only(bottom: 8),
     child: Material(
       color: const Color(0xFFF7F7F7),
-      borderRadius: dragging ? BorderRadius.zero : BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(12),
       elevation: dragging ? 6 : 0,
       clipBehavior: Clip.antiAlias,
       child: Padding(
@@ -619,7 +600,7 @@ class _ProjectUpdateEditorPageState extends State<ProjectUpdateEditorPage> {
     final name = Text(
       module.name,
       style: TextStyle(
-        fontSize: isChild ? 14 : 16,
+        fontSize: isChild ? 13 : 16,
         fontWeight: FontWeight.w400,
       ),
     );
@@ -897,19 +878,6 @@ class _ProjectUpdateEditorPageState extends State<ProjectUpdateEditorPage> {
       double.infinity,
     );
     numberMeasure.dispose();
-    final count = child == null
-        ? entries.length +
-              items
-                  .where(
-                    (item) =>
-                        item.moduleId == module.id &&
-                        module.children.any(
-                          (child) => child.id == item.childId,
-                        ) &&
-                        projectUpdateItemHasContent(item),
-                  )
-                  .length
-        : entries.length;
     final id = child?.id ?? module.id;
     final collapsed = _collapsedGroups.contains(id);
     final showEntries = !collapsed && entries.isNotEmpty;
@@ -941,20 +909,10 @@ class _ProjectUpdateEditorPageState extends State<ProjectUpdateEditorPage> {
                       child: Row(
                         children: [
                           Expanded(
-                            child: Text.rich(
-                              TextSpan(
-                                text: child?.name ?? module.name,
-                                children: [
-                                  TextSpan(
-                                    text: ' $count',
-                                    style: const TextStyle(
-                                      color: AppColors.textGrey,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              style: const TextStyle(
-                                fontSize: 16,
+                            child: Text(
+                              child?.name ?? module.name,
+                              style: TextStyle(
+                                fontSize: child == null ? 16 : 15,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
@@ -1167,8 +1125,7 @@ class _ProjectUpdateEditorPageState extends State<ProjectUpdateEditorPage> {
                             ),
                             maxLines: null,
                             decoration: InputDecoration(
-                              hintText:
-                                  update?.version ?? _nextDefaultTitle(project),
+                              hintText: update?.version ?? _defaultTitle,
                               border: InputBorder.none,
                               isDense: true,
                               contentPadding: EdgeInsets.zero,

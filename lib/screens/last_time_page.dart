@@ -287,7 +287,7 @@ class _LastTimePageState extends State<LastTimePage>
   Future<void> _markToday(LastTimeItem item) async {
     try {
       await context.read<AppProvider>().updateLastTime(
-        (data) => LastTimeData(
+        (data) => data.copyWith(
           items: data.items
               .map((i) => i.id == item.id ? i.doneOn(DateTime.now()) : i)
               .toList(),
@@ -400,7 +400,7 @@ class _LastTimePageState extends State<LastTimePage>
                             id: item.id,
                             bottomMargin: 8,
                             onDeleted: () => provider.updateLastTime(
-                              (data) => LastTimeData(
+                              (data) => data.copyWith(
                                 items: data.items
                                     .where((i) => i.id != item.id)
                                     .toList(),
@@ -506,10 +506,16 @@ class _LastTimeDialog extends StatefulWidget {
 
 class _LastTimeDialogState extends State<_LastTimeDialog> {
   late final _name = TextEditingController(text: widget.item?.name);
-  late String _category = widget.item?.category ?? widget.category ?? '家务';
+  late String _category =
+      widget.item?.category ??
+      widget.provider.lastTime.lastCategory ??
+      widget.category ??
+      '家务';
   late DateTime _date = widget.item?.lastDate ?? DateTime.now();
   late DateTime _start = widget.item?.startDate ?? _date;
-  late bool _range = widget.item?.startDate != null;
+  late bool _range = widget.item == null
+      ? widget.provider.lastTime.lastRange
+      : widget.item!.startDate != null;
   late LastTimePeriodType? _periodType = widget.item?.period?.type;
   late final _periodDays = TextEditingController(
     text: widget.item?.period?.type == LastTimePeriodType.days
@@ -707,7 +713,11 @@ class _LastTimeDialogState extends State<_LastTimeDialog> {
       } else {
         items[index] = item;
       }
-      return LastTimeData(items: items);
+      return data.copyWith(
+        items: items,
+        lastCategory: widget.item == null ? _category : null,
+        lastRange: widget.item == null ? _range : null,
+      );
     }),
   );
 }

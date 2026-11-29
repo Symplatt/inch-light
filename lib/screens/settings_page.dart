@@ -1,5 +1,5 @@
-import '../constants/shortcut_guide.dart';
 import '../widgets/app_dialog.dart';
+import '../widgets/shortcut_guide_dialog.dart';
 import '../utils/clipboard.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -268,7 +268,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '版本 3.24.0（构建 163）',
+                          '版本 3.26.0（构建 170）',
                           style: TextStyle(color: AppColors.textGrey),
                         ),
                         SizedBox(height: 16),
@@ -285,21 +285,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     style: _infoButtonStyle,
                     onPressed: () => showDialog<void>(
                       context: dialogContext,
-                      builder: (helpContext) => AppAlertDialog(
-                        title: const Text('快捷操作说明'),
-                        content: const SizedBox(
-                          width: double.maxFinite,
-                          child: SingleChildScrollView(
-                            child: Text(shortcutGuide),
-                          ),
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(helpContext),
-                            child: const Text('关闭'),
-                          ),
-                        ],
-                      ),
+                      builder: (_) => const ShortcutGuideDialog(),
                     ),
                     child: const Text('快捷操作说明'),
                   ),
@@ -308,7 +294,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     onPressed: () => showLicensePage(
                       context: dialogContext,
                       applicationName: '一日千录',
-                      applicationVersion: '3.24.0',
+                      applicationVersion: '3.26.0',
                       applicationLegalese: '版权所有 © Symplatt',
                     ),
                     child: const Text('开源许可'),
@@ -498,6 +484,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 margin: EdgeInsets.zero,
                 elevation: 0,
                 color: AppColors.surface,
+                clipBehavior: Clip.antiAlias,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                   side: const BorderSide(color: Color(0xFFE7E8EB)),

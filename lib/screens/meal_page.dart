@@ -8,6 +8,8 @@ import '../models/meal_menu.dart';
 import '../utils/journal_sort.dart';
 import '../providers/app_provider.dart';
 import '../widgets/app_dialog.dart';
+import '../widgets/journal_export_icon.dart';
+import '../widgets/tool_restore.dart';
 import '../widgets/swipe_delete_card.dart';
 
 class MealPage extends StatefulWidget {
@@ -20,9 +22,15 @@ class MealPage extends StatefulWidget {
 class _MealPageState extends State<MealPage> {
   String? _eating;
   final _random = Random();
-  Future<bool> _update(MealData Function(MealData) change) async {
+  Future<bool> _update(
+    MealData Function(MealData) change, {
+    bool rememberDeletions = false,
+  }) async {
     try {
-      await context.read<AppProvider>().updateMeals(change);
+      await context.read<AppProvider>().updateMeals(
+        change,
+        rememberDeletions: rememberDeletions,
+      );
       return true;
     } catch (_) {
       if (mounted)
@@ -352,7 +360,11 @@ class _MealPageState extends State<MealPage> {
     );
   }
 
-  Future<void> _delete(MealMenu menu, MealDish dish) async {
+  Future<void> _delete(
+    MealMenu menu,
+    MealDish dish, {
+    bool swipe = true,
+  }) async {
     final saved = await _update((data) {
       final current = data.menus.firstWhere((m) => m.id == menu.id);
       return data.replace(
@@ -360,7 +372,7 @@ class _MealPageState extends State<MealPage> {
           current.dishes.where((d) => d.id != dish.id).toList(),
         ),
       );
-    });
+    }, rememberDeletions: swipe);
     if (!saved) throw StateError('菜品删除失败');
   }
 
@@ -429,7 +441,7 @@ class _MealPageState extends State<MealPage> {
                 );
                 if (confirmed == true && mounted) {
                   try {
-                    await _delete(menu, dish);
+                    await _delete(menu, dish, swipe: false);
                   } catch (_) {}
                 }
               },
@@ -447,10 +459,11 @@ class _MealPageState extends State<MealPage> {
 
   @override
   Widget build(BuildContext context) {
-    final menu = context.watch<AppProvider>().meals.selected;
+    final provider = context.watch<AppProvider>();
+    final menu = provider.meals.selected;
     Widget action(String label, IconData icon, VoidCallback callback) =>
         SizedBox(
-          width: 40,
+          width: 48,
           child: IconButton(
             tooltip: label,
             onPressed: _eating == null ? callback : null,
@@ -489,9 +502,24 @@ class _MealPageState extends State<MealPage> {
           ),
         ),
         actions: [
+          if (provider.recoverableMealCount > 0)
+            SizedBox(
+              width: 48,
+              child: IconButton(
+                tooltip: '恢复',
+                onPressed: _eating != null
+                    ? null
+                    : () => restoreToolItems(
+                        context,
+                        count: provider.recoverableMealCount,
+                        noun: '菜品',
+                        restore: provider.restoreRecentMealItems,
+                      ),
+                icon: const JournalActionIcon(JournalActionSymbol.restore),
+              ),
+            ),
           action('随机选菜', Icons.casino_outlined, _pick),
-          action('新增菜单', Icons.playlist_add, () => _add(menu: true)),
-          action('新增菜品', Icons.add, () => _add(menu: false)),
+          action('新增菜品', Icons.library_add_outlined, () => _add(menu: false)),
           SizedBox(
             width:
                 8 +
