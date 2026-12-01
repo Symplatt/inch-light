@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' show DateFormat;
-import '../utils/deadline.dart';
 import 'package:provider/provider.dart';
+
 import '../providers/app_provider.dart';
+import '../utils/deadline.dart';
 
 class DeadlineLabel extends StatelessWidget {
   const DeadlineLabel({

@@ -1,5 +1,6 @@
-import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter/services.dart';
+import 'package:flutter_quill/flutter_quill.dart' as quill;
+
 import '../constants/journal_colors.dart';
 
 /// Applies a completed line-start shortcut from either a software or hardware
@@ -11,8 +12,9 @@ bool applyJournalShortcut(quill.QuillController controller) {
           .collectStyle(selection.baseOffset, 0)
           .attributes['code-block']
           ?.value ==
-      true)
+      true) {
     return false;
+  }
   final line = controller.document.queryChild(selection.baseOffset).node;
   if (line is! quill.Line) return false;
   final start = line.documentOffset;

@@ -1,23 +1,23 @@
-import 'package:inch_light/constants/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:inch_light/widgets/directional_dismissible.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
-import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:inch_light/models/journal_table.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:inch_light/constants/app_colors.dart';
 import 'package:inch_light/models/journal_entry.dart';
+import 'package:inch_light/models/journal_table.dart';
 import 'package:inch_light/providers/app_provider.dart';
 import 'package:inch_light/screens/journal_page.dart';
 import 'package:inch_light/screens/settings_page.dart';
 import 'package:inch_light/screens/todo_page.dart';
-import 'package:inch_light/widgets/swipe_delete_card.dart';
+import 'package:inch_light/utils/clipboard.dart';
 import 'package:inch_light/utils/journal_controller.dart';
 import 'package:inch_light/utils/journal_markdown.dart';
 import 'package:inch_light/utils/journal_table_markdown.dart';
-import 'package:inch_light/utils/clipboard.dart';
+import 'package:inch_light/widgets/directional_dismissible.dart';
 import 'package:inch_light/widgets/journal_table.dart';
+import 'package:inch_light/widgets/swipe_delete_card.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -328,7 +328,10 @@ void main() {
         ),
       );
       for (var i = 0; i < 2; i++) {
-        await t.drag(find.byType(DirectionalDismissible), const Offset(-300, 0));
+        await t.drag(
+          find.byType(DirectionalDismissible),
+          const Offset(-300, 0),
+        );
         await t.pumpAndSettle();
         expect(find.byType(DirectionalDismissible), findsOneWidget);
         expect(t.takeException(), isNull);

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
-import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:inch_light/providers/app_provider.dart';
 import 'package:inch_light/screens/todo_page.dart';
 import 'package:inch_light/utils/journal_operations.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   test('Closing quotes and brackets receive a period, idempotently', () {

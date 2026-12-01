@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
-import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:inch_light/models/journal_entry.dart';
 import 'package:inch_light/models/journal_table.dart';
 import 'package:inch_light/providers/app_provider.dart';
 import 'package:inch_light/screens/journal_editor_page.dart';
 import 'package:inch_light/screens/journal_page.dart';
 import 'package:inch_light/utils/journal_controller.dart';
-import 'package:inch_light/utils/journal_shortcuts.dart';
 import 'package:inch_light/utils/journal_markdown.dart';
+import 'package:inch_light/utils/journal_shortcuts.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 JournalEntry entry(String id, {List<dynamic>? document}) => JournalEntry(
   id: id,

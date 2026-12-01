@@ -1,9 +1,10 @@
-import 'app_dialog.dart';
-import '../utils/clipboard.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../models/journal_table.dart';
+import '../utils/clipboard.dart';
 import '../utils/journal_markdown.dart';
+import 'app_dialog.dart';
 
 List<double> journalTableWidths(
   JournalTableData data,
@@ -142,6 +143,12 @@ class _TableSizeDialogState extends State<_TableSizeDialog> {
 }
 
 class JournalTable extends StatefulWidget {
+  // Keep document shortcuts and formatting away from the active table cell.
+  static bool get hasFocusedCell =>
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<JournalTable>() !=
+      null;
+
   const JournalTable({
     super.key,
     required this.data,

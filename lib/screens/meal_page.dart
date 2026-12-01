@@ -1,16 +1,18 @@
 import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
-import '../widgets/directional_dismissible.dart';
+
 import '../constants/app_colors.dart';
 import '../models/meal_menu.dart';
-import '../utils/journal_sort.dart';
 import '../providers/app_provider.dart';
+import '../utils/journal_sort.dart';
 import '../widgets/app_dialog.dart';
+import '../widgets/directional_dismissible.dart';
 import '../widgets/journal_export_icon.dart';
-import '../widgets/tool_restore.dart';
 import '../widgets/swipe_delete_card.dart';
+import '../widgets/tool_restore.dart';
 
 class MealPage extends StatefulWidget {
   const MealPage({super.key, required this.onBack});
@@ -33,10 +35,11 @@ class _MealPageState extends State<MealPage> {
       );
       return true;
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('保存失败，请重试')));
+      }
       return false;
     }
   }
@@ -67,14 +70,16 @@ class _MealPageState extends State<MealPage> {
         hint: menu ? '菜单名称' : '菜品名称',
         save: (name) => context.read<AppProvider>().updateMeals((data) {
           if (menu) {
-            if (data.menus.any((m) => m.name == name))
+            if (data.menus.any((m) => m.name == name)) {
               throw StateError('菜单名称已存在');
+            }
             final item = MealMenu(id: const Uuid().v4(), name: name);
             return MealData(menus: [...data.menus, item], selectedId: item.id);
           }
           final current = data.menus.firstWhere((m) => m.id == menuId);
-          if (current.dishes.any((d) => d.name == name))
+          if (current.dishes.any((d) => d.name == name)) {
             throw StateError('菜品名称已存在');
+          }
           return data.replace(
             current.withDishes([
               ...current.dishes,
@@ -92,11 +97,7 @@ class _MealPageState extends State<MealPage> {
       builder: (ctx) => Consumer<AppProvider>(
         builder: (_, provider, _) {
           final data = provider.meals;
-          final menus = [...data.menus]
-            ..sort(
-              (a, b) =>
-                  JournalNameKey(a.name).compareTo(JournalNameKey(b.name)),
-            );
+          final menus = sortedByJournalName(data.menus, (menu) => menu.name);
           return AppAlertDialog(
             constraints: appListDialogConstraints,
             titlePadding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
@@ -160,8 +161,9 @@ class _MealPageState extends State<MealPage> {
         },
       ),
     );
-    if (id != null && mounted)
+    if (id != null && mounted) {
       await _update((d) => MealData(menus: d.menus, selectedId: id));
+    }
   }
 
   void _renameMenu(BuildContext dialogContext, MealMenu menu) {
@@ -390,8 +392,9 @@ class _MealPageState extends State<MealPage> {
         onHorizontalDragUpdate: (details) => swipeDistance += details.delta.dx,
         onHorizontalDragEnd: (details) async {
           if (deleting ||
-              (swipeDistance > -72 && (details.primaryVelocity ?? 0) >= -250))
+              (swipeDistance > -72 && (details.primaryVelocity ?? 0) >= -250)) {
             return;
+          }
           deleting = true;
           // The same left-swipe action is available on the dish card and viewer.
           try {
@@ -755,11 +758,12 @@ class _MealNameDialogState extends State<_MealNameDialog> {
       await widget.save(_text.text.trim());
       if (mounted) Navigator.pop(context);
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _saving = false;
           _error = e is StateError ? e.message.toString() : '保存失败，请重试';
         });
+      }
     }
   }
 

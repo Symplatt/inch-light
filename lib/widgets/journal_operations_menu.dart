@@ -1,7 +1,8 @@
-import 'app_dialog.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+
 import '../utils/journal_operations.dart';
+import 'app_dialog.dart';
 import 'journal_format_icon.dart';
 
 List<PopupMenuEntry<JournalOperation>> journalOperationsMenu(
@@ -25,7 +26,10 @@ List<PopupMenuEntry<JournalOperation>> journalOperationsMenu(
     ),
   );
   Widget icon(JournalOperation operation) => switch (operation) {
-    JournalOperation.deleteAllContent => const Icon(Icons.delete_outline, size: 20),
+    JournalOperation.deleteAllContent => const Icon(
+      Icons.delete_outline,
+      size: 20,
+    ),
     JournalOperation.clearBlankLines => const Icon(
       Icons.format_clear,
       size: 20,
@@ -61,20 +65,20 @@ List<PopupMenuEntry<JournalOperation>> journalOperationsMenu(
   };
   PopupMenuItem<JournalOperation> item(JournalOperation operation) {
     final content = Row(
-          children: [
-            IconTheme(
-              data: const IconThemeData(color: Color(0xFF606060)),
-              child: SizedBox.square(dimension: 22, child: icon(operation)),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                operation.label,
-                style: const TextStyle(fontSize: 15, color: Color(0xFF252525)),
-              ),
-            ),
-          ],
-        );
+      children: [
+        IconTheme(
+          data: const IconThemeData(color: Color(0xFF606060)),
+          child: SizedBox.square(dimension: 22, child: icon(operation)),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            operation.label,
+            style: const TextStyle(fontSize: 15, color: Color(0xFF252525)),
+          ),
+        ),
+      ],
+    );
     return PopupMenuItem(
       value: operation,
       height: 40,
@@ -83,14 +87,17 @@ List<PopupMenuEntry<JournalOperation>> journalOperationsMenu(
               behavior: HitTestBehavior.opaque,
               gestures: {
                 LongPressGestureRecognizer:
-                    GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
-                  () => LongPressGestureRecognizer(
-                    duration: const Duration(seconds: 1),
-                  ),
-                  (recognizer) {
-                    recognizer.onLongPress = () => closeThen(deleteAllDirect);
-                  },
-                ),
+                    GestureRecognizerFactoryWithHandlers<
+                      LongPressGestureRecognizer
+                    >(
+                      () => LongPressGestureRecognizer(
+                        duration: const Duration(seconds: 1),
+                      ),
+                      (recognizer) {
+                        recognizer.onLongPress = () =>
+                            closeThen(deleteAllDirect);
+                      },
+                    ),
               },
               child: SizedBox(
                 width: double.infinity,
@@ -101,6 +108,7 @@ List<PopupMenuEntry<JournalOperation>> journalOperationsMenu(
           : content,
     );
   }
+
   return [
     PopupMenuItem<JournalOperation>(
       enabled: false,

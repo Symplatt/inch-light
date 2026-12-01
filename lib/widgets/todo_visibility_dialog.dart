@@ -1,6 +1,7 @@
-import 'app_dialog.dart';
 import 'package:flutter/material.dart';
+
 import '../models/task_model.dart';
+import 'app_dialog.dart';
 
 class TodoVisibilityDialog extends StatefulWidget {
   const TodoVisibilityDialog({

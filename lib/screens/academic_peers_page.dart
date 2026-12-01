@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
+
 import '../constants/app_colors.dart';
-import '../widgets/app_dialog.dart';
 import '../models/academic_peers.dart';
 import '../providers/app_provider.dart';
 import '../utils/journal_sort.dart';
+import '../widgets/app_dialog.dart';
 import '../widgets/swipe_delete_card.dart';
 import '../widgets/tool_edit_dialog.dart';
 
@@ -36,8 +37,10 @@ class _AcademicPeersPageState extends State<AcademicPeersPage> {
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
     final data = provider.academicPeers;
-    final peers = [...data.peers]
-      ..sort((a, b) {
+    final peers = sortedByJournalName(
+      data.peers,
+      (peer) => peer.name,
+      compareFirst: (a, b) {
         final group = a
             .seniorityGroup(data.me)
             .compareTo(b.seniorityGroup(data.me));
@@ -46,11 +49,9 @@ class _AcademicPeersPageState extends State<AcademicPeersPage> {
         final bYear = b.profile.year;
         if (aYear == null && bYear != null) return -1;
         if (aYear != null && bYear == null) return 1;
-        final yearOrder = (aYear ?? 0).compareTo(bYear ?? 0);
-        return yearOrder != 0
-            ? yearOrder
-            : JournalNameKey(a.name).compareTo(JournalNameKey(b.name));
-      });
+        return (aYear ?? 0).compareTo(bYear ?? 0);
+      },
+    );
     final nameStyle = Theme.of(
       context,
     ).textTheme.bodyMedium!.copyWith(fontSize: 16);

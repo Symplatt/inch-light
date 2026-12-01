@@ -1,7 +1,9 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
-import './directional_dismissible.dart';
+
 import '../constants/app_colors.dart';
+import './directional_dismissible.dart';
 
 /// Paint under the entire rounded card, including the moving edge's corners.
 class SwipeDeleteBackground extends StatelessWidget {

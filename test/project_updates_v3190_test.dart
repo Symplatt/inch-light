@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:inch_light/models/journal_entry.dart';
 import 'package:inch_light/models/project_updates.dart';
 import 'package:inch_light/providers/app_provider.dart';
 import 'package:inch_light/screens/project_updates_page.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 ProjectUpdate sample({
   String body = '第一行 空格\n第二行\t正文',
@@ -148,8 +148,9 @@ void main() {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,
       (call) async {
-        if (call.method == 'Clipboard.setData')
+        if (call.method == 'Clipboard.setData') {
           clipboard = (call.arguments as Map)['text'] as String;
+        }
         if (call.method == 'Clipboard.getData') return {'text': clipboard};
         return null;
       },

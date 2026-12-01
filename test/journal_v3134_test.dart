@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_quill/flutter_quill.dart' as q;
+import 'package:flutter_test/flutter_test.dart';
 import 'package:inch_light/utils/journal_controller.dart';
 import 'package:inch_light/utils/journal_markdown_import.dart';
 import 'package:inch_light/utils/journal_shortcuts.dart';

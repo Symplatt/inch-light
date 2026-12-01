@@ -1,14 +1,15 @@
-import '../widgets/app_dialog.dart';
-import '../widgets/shortcut_guide_dialog.dart';
-import '../utils/clipboard.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../constants/app_colors.dart';
 import '../providers/app_provider.dart';
+import '../utils/clipboard.dart';
+import '../utils/platform_channels.dart';
+import '../widgets/app_dialog.dart';
 import '../widgets/section_heading.dart';
+import '../widgets/shortcut_guide_dialog.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -17,6 +18,8 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
+  static const _version = '3.26.1';
+  static const _buildNumber = 172;
   bool _busy = false;
   static final _infoButtonStyle = TextButton.styleFrom(
     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
@@ -49,9 +52,10 @@ class _SettingsPageState extends State<SettingsPage> {
       return;
     }
     try {
-      final path = await const MethodChannel(
-        'inch_light/data_export',
-      ).invokeMethod<String>('exportData', {'data': data});
+      final path = await AppChannels.dataExport.invokeMethod<String>(
+        'exportData',
+        {'data': data},
+      );
       if (context.mounted) {
         _showMessage(context, path == null ? '已复制；文件未保存，请重试' : '已复制并保存到 $path');
       }
@@ -71,9 +75,7 @@ class _SettingsPageState extends State<SettingsPage> {
     });
     try {
       final text = file
-          ? await const MethodChannel(
-              'inch_light/data_export',
-            ).invokeMethod<String>('importFile')
+          ? await AppChannels.dataExport.invokeMethod<String>('importFile')
           : (await Clipboard.getData(Clipboard.kTextPlain))?.text;
       if (!mounted) return;
       if (text == null || text.trim().isEmpty) {
@@ -268,7 +270,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '版本 3.26.0（构建 170）',
+                          '版本 $_version（构建 $_buildNumber）',
                           style: TextStyle(color: AppColors.textGrey),
                         ),
                         SizedBox(height: 16),
@@ -294,7 +296,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     onPressed: () => showLicensePage(
                       context: dialogContext,
                       applicationName: '一日千录',
-                      applicationVersion: '3.26.0',
+                      applicationVersion: _version,
                       applicationLegalese: '版权所有 © Symplatt',
                     ),
                     child: const Text('开源许可'),

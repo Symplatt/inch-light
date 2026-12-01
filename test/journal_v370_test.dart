@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
+import 'package:flutter_test/flutter_test.dart';
 import 'package:inch_light/models/journal_table.dart';
 import 'package:inch_light/utils/journal_controller.dart';
 

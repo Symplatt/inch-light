@@ -1,18 +1,20 @@
-import 'package:inch_light/utils/journal_operations.dart';
-import 'package:inch_light/models/journal_entry.dart';
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_quill/flutter_quill.dart' as q;
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:inch_light/models/journal_entry.dart';
+import 'package:inch_light/models/task_model.dart';
 import 'package:inch_light/providers/app_provider.dart';
 import 'package:inch_light/screens/journal_editor_page.dart';
 import 'package:inch_light/screens/main_screen.dart';
-import 'package:inch_light/models/task_model.dart';
-import 'package:inch_light/utils/journal_title_controller.dart';
 import 'package:inch_light/utils/journal_markdown.dart';
+import 'package:inch_light/utils/journal_operations.dart';
+import 'package:inch_light/utils/journal_title_controller.dart';
 import 'package:inch_light/widgets/todo_visibility_dialog.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'journal_v3135_test.dart' as f;
 
 void main() {
@@ -63,8 +65,9 @@ void main() {
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-        if (call.method == 'Clipboard.setData')
+        if (call.method == 'Clipboard.setData') {
           copied = call.arguments['text'] as String;
+        }
         return null;
       });
       addTearDown(

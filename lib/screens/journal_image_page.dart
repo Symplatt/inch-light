@@ -1,19 +1,21 @@
-import '../utils/journal_title_controller.dart';
-import '../widgets/journal_theme.dart';
 import 'dart:math' as math;
-import '../utils/journal_image_capture.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:intl/intl.dart';
+
 import '../models/journal_entry.dart';
 import '../models/journal_table.dart';
+import '../utils/journal_image_capture.dart';
+import '../utils/journal_operations.dart';
+import '../utils/journal_title_controller.dart';
+import '../utils/platform_channels.dart';
 import '../widgets/journal_body.dart';
-import '../widgets/journal_tags.dart';
 import '../widgets/journal_export_icon.dart';
 import '../widgets/journal_image_settings.dart';
-import '../utils/journal_operations.dart';
+import '../widgets/journal_tags.dart';
+import '../widgets/journal_theme.dart';
 
 class JournalImagePage extends StatelessWidget {
   const JournalImagePage({super.key, required this.entry});
@@ -95,7 +97,7 @@ class _JournalImagePageState extends State<_JournalImageView> {
       final boundary =
           _capture.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       final bytes = await captureJournalPng(boundary, pixelRatio);
-      final result = await const MethodChannel('inch_light/note_export')
+      final result = await AppChannels.noteExport
           .invokeMethod<bool>(share ? 'shareImage' : 'saveImage', {
             'bytes': bytes,
             'name': widget.entry.title.trim().isEmpty

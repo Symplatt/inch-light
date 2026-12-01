@@ -1,19 +1,19 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+
+import '../constants/app_colors.dart';
+import '../models/task_model.dart';
+import '../providers/app_provider.dart';
+import '../utils/deadline.dart';
 import '../widgets/app_dialog.dart';
-import '../widgets/todo_visibility_dialog.dart';
-import '../widgets/position_border.dart';
-import '../widgets/section_heading.dart';
-import '../widgets/task_action_dialog.dart';
 import '../widgets/date_time_sheet.dart';
 import '../widgets/deadline_label.dart';
+import '../widgets/position_border.dart';
+import '../widgets/section_heading.dart';
 import '../widgets/swipe_delete_card.dart';
-import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import 'package:intl/intl.dart';
-
-import '../providers/app_provider.dart';
-import '../models/task_model.dart';
-import '../constants/app_colors.dart';
-import '../utils/deadline.dart';
+import '../widgets/task_action_dialog.dart';
+import '../widgets/todo_visibility_dialog.dart';
 
 class TodoPage extends StatefulWidget {
   const TodoPage({super.key});
@@ -88,13 +88,14 @@ class _TodoPageState extends State<TodoPage> {
   Widget build(BuildContext context) {
     return Consumer<AppProvider>(
       builder: (context, provider, child) {
-        final collections = provider.orderedCollections;
+        final groups = provider.todoTaskGroups;
+        final collections = groups.orderCollections(provider.collections);
         // 获取排序后、并按完成状态过滤的日常打卡
         final dailyTasks = provider.getDailyTasks(isCompleted: _showCompleted);
-        final looseTasks = provider.getLooseTasks(isCompleted: _showCompleted);
+        final looseTasks = groups.tasksIn(null, isCompleted: _showCompleted);
 
         final looseSection = <Widget>[
-          _buildSectionHeader("零散事项"),
+          _buildSectionHeader('零散事项'),
           if (looseTasks.isEmpty && collections.isEmpty && dailyTasks.isEmpty)
             _buildEmptyState(),
           ...looseTasks.map((task) => _buildTaskItem(context, task, provider)),
@@ -132,7 +133,7 @@ class _TodoPageState extends State<TodoPage> {
             ...collections
                 .where((c) => provider.isTodoCollectionVisible(c.id))
                 .map((collection) {
-                  final tasks = provider.getTasksInCollection(
+                  final tasks = groups.tasksIn(
                     collection.id,
                     isCompleted: _showCompleted,
                   );
@@ -141,6 +142,7 @@ class _TodoPageState extends State<TodoPage> {
                     collection,
                     tasks,
                     provider,
+                    nearest: groups.nearestDeadline(collection.id),
                   );
                 }),
             const SizedBox(height: 20),
@@ -163,7 +165,7 @@ class _TodoPageState extends State<TodoPage> {
                       ? AppColors.success
                       : AppColors.textGrey,
                 ),
-                tooltip: _showCompleted ? "查看待办" : "查看已完成",
+                tooltip: _showCompleted ? '查看待办' : '查看已完成',
                 onPressed: () {
                   setState(() {
                     _showCompleted = !_showCompleted;
@@ -178,7 +180,7 @@ class _TodoPageState extends State<TodoPage> {
               // --- 1. 日常打卡区域 ---
               if (dailyTasks.isNotEmpty) ...[
                 _buildSectionHeader(
-                  "日常打卡",
+                  '日常打卡',
                   // 点击右侧按钮，清空当前视图下的所有日常打卡
                   onClear: () =>
                       provider.clearDailyTasks(isCompleted: _showCompleted),
@@ -243,7 +245,7 @@ class _TodoPageState extends State<TodoPage> {
                 size: 20,
               ),
               onPressed: onClear,
-              tooltip: "清空此项",
+              tooltip: '清空此项',
             ),
         ],
       ),
@@ -284,9 +286,9 @@ class _TodoPageState extends State<TodoPage> {
     BuildContext context,
     TaskCollection collection,
     List<TaskItem> tasks,
-    AppProvider provider,
-  ) {
-    final nearest = provider.nearestDeadline(collection.id);
+    AppProvider provider, {
+    required DateTime? nearest,
+  }) {
     return AnimatedOpacity(
       key: ValueKey(collection.id),
       opacity: _completingCollections.contains(collection.id) ? 0 : 1,
@@ -655,13 +657,14 @@ class _TodoPageState extends State<TodoPage> {
         ],
       ),
     );
-    if (destination != null)
+    if (destination != null) {
       provider.moveTask(task, destination.isEmpty ? null : destination);
+    }
   }
 
   void _showEditTaskDialog(BuildContext context, TaskItem task) {
     final titleController = TextEditingController(text: task.title);
-    final tagController = TextEditingController(text: task.tags.join(" "));
+    final tagController = TextEditingController(text: task.tags.join(' '));
     DateTime? selectedDeadline = task.deadline;
     bool deadlineBlue = task.deadlineBlue;
     List<String> tags = List.from(task.tags);
@@ -747,7 +750,7 @@ class _TodoPageState extends State<TodoPage> {
                     minLines: 1,
                     maxLines: 6,
                     decoration: InputDecoration(
-                      hintText: "事项内容",
+                      hintText: '事项内容',
                       filled: true,
                       fillColor: AppColors.bg,
                       border: OutlineInputBorder(
@@ -762,7 +765,7 @@ class _TodoPageState extends State<TodoPage> {
                     TextField(
                       controller: tagController,
                       decoration: InputDecoration(
-                        hintText: "标签 (空格分隔)",
+                        hintText: '标签 (空格分隔)',
                         prefixIconConstraints: const BoxConstraints.tightFor(
                           width: 38,
                         ),
@@ -812,7 +815,7 @@ class _TodoPageState extends State<TodoPage> {
                             const SizedBox(width: 12),
                             Text(
                               selectedDeadline == null
-                                  ? "设置截止时间"
+                                  ? '设置截止时间'
                                   : DateFormat(
                                       'yyyy-MM-dd HH:mm',
                                     ).format(selectedDeadline!),
@@ -910,7 +913,7 @@ class _TodoPageState extends State<TodoPage> {
                         }
                       },
                       child: const Text(
-                        "保存修改",
+                        '保存修改',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w400,
@@ -1091,7 +1094,7 @@ class _TodoPageState extends State<TodoPage> {
                     TextField(
                       controller: tagController,
                       decoration: InputDecoration(
-                        hintText: "添加标签 (空格分隔)",
+                        hintText: '添加标签 (空格分隔)',
                         prefixIconConstraints: const BoxConstraints.tightFor(
                           width: 38,
                         ),
@@ -1143,7 +1146,7 @@ class _TodoPageState extends State<TodoPage> {
                             const SizedBox(width: 12),
                             Text(
                               selectedDeadline == null
-                                  ? "设置截止时间"
+                                  ? '设置截止时间'
                                   : DateFormat(
                                       'yyyy-MM-dd HH:mm',
                                     ).format(selectedDeadline!),
@@ -1244,7 +1247,7 @@ class _TodoPageState extends State<TodoPage> {
                         }
                       },
                       child: const Text(
-                        "完成",
+                        '完成',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w400,
@@ -1282,12 +1285,12 @@ class _TodoPageState extends State<TodoPage> {
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(hintText: "合集名称"),
+          decoration: const InputDecoration(hintText: '合集名称'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text("取消"),
+            child: const Text('取消'),
           ),
           TextButton(
             onPressed: () {

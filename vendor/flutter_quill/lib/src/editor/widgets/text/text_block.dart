@@ -1,4 +1,3 @@
-import '../heading_spacing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
@@ -19,6 +18,7 @@ import '../cursor.dart';
 import '../default_leading_components/leading_components.dart';
 import '../default_styles.dart';
 import '../delegate.dart';
+import '../heading_spacing.dart';
 import '../link.dart';
 import 'text_line.dart';
 import 'text_selection.dart';

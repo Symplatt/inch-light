@@ -4,14 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
-import '../widgets/directional_dismissible.dart';
 import '../constants/app_colors.dart';
 import '../models/journal_entry.dart';
 import '../models/project_updates.dart';
 import '../providers/app_provider.dart';
-import '../utils/project_update_note.dart';
 import '../utils/clipboard.dart';
+import '../utils/project_update_note.dart';
 import '../widgets/app_dialog.dart';
+import '../widgets/directional_dismissible.dart';
 import '../widgets/swipe_delete_card.dart';
 import '../widgets/tool_edit_dialog.dart';
 import 'journal_editor_page.dart';

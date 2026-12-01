@@ -1,19 +1,19 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
 import '../constants/app_colors.dart';
 import '../models/work_log.dart';
 import '../providers/app_provider.dart';
-import '../widgets/app_dialog.dart';
-import '../widgets/swipe_delete_card.dart';
 import '../utils/journal_operations.dart';
+import '../utils/platform_channels.dart';
+import '../widgets/app_dialog.dart';
 import '../widgets/journal_export_icon.dart';
+import '../widgets/swipe_delete_card.dart';
 
 const _workLogItemFontSize = 16.0;
 const _workLogHeadingFontSize = _workLogItemFontSize + 2;
@@ -31,11 +31,10 @@ class _WorkLogPageState extends State<WorkLogPage> with WidgetsBindingObserver {
   late DateTime _day;
   Timer? _dayTimer;
   double _dayDrag = 0;
-  static const _volumeKeys = MethodChannel('inch_light/work_log_volume');
 
   Future<void> _setVolumeKeys(bool enabled) async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
-    await _volumeKeys.invokeMethod<void>('setEnabled', enabled);
+    await AppChannels.workLogVolume.invokeMethod<void>('setEnabled', enabled);
   }
 
   void _changeDay(int delta) {
@@ -51,7 +50,7 @@ class _WorkLogPageState extends State<WorkLogPage> with WidgetsBindingObserver {
     _today = workLogDay(DateTime.now());
     _day = _today;
     _scheduleDay();
-    _volumeKeys.setMethodCallHandler((call) async {
+    AppChannels.workLogVolume.setMethodCallHandler((call) async {
       // Dialogs and pages above the log must not change the date underneath.
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       if (call.method == 'changeDay') _changeDay(call.arguments as int);
@@ -83,7 +82,7 @@ class _WorkLogPageState extends State<WorkLogPage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
-    _volumeKeys.setMethodCallHandler(null);
+    AppChannels.workLogVolume.setMethodCallHandler(null);
     _setVolumeKeys(false);
     WidgetsBinding.instance.removeObserver(this);
     _dayTimer?.cancel();
@@ -159,17 +158,19 @@ class _WorkLogPageState extends State<WorkLogPage> with WidgetsBindingObserver {
     if (confirmed != true) return;
     try {
       final count = await provider.restoreRecentWorkLogItems();
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(count == 0 ? '可复原的事项已超过一分钟' : '已复原 $count 条事项'),
           ),
         );
+      }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('复原失败，请重试')));
+      }
     }
   }
 
@@ -204,17 +205,19 @@ class _WorkLogPageState extends State<WorkLogPage> with WidgetsBindingObserver {
         }
         return next;
       });
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(changed == 0 ? '没有需要修改的内容' : '已格式化 $changed 条事项'),
           ),
         );
+      }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('格式化失败，请重试')));
+      }
     }
   }
 
@@ -351,6 +354,10 @@ class _WorkLogDayContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final data = context.select<AppProvider, WorkLogData>((p) => p.workLog);
     final items = data.days[workLogDateKey(day)] ?? const <WorkLogItem>[];
+    final byColumn = <String, List<WorkLogItem>>{};
+    for (final item in items) {
+      (byColumn[item.columnId] ??= []).add(item);
+    }
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),
@@ -396,7 +403,7 @@ class _WorkLogDayContent extends StatelessWidget {
                 ),
                 child: Column(
                   children: [
-                    if (!items.any((e) => e.columnId == column.id))
+                    if (!byColumn.containsKey(column.id))
                       const Padding(
                         padding: EdgeInsets.all(20),
                         child: Align(
@@ -411,8 +418,7 @@ class _WorkLogDayContent extends StatelessWidget {
                         ),
                       ),
                     for (final (index, item)
-                        in items
-                            .where((e) => e.columnId == column.id)
+                        in (byColumn[column.id] ?? const <WorkLogItem>[])
                             .indexed) ...[
                       if (index > 0)
                         const Divider(
@@ -570,8 +576,7 @@ class _WorkLogColumnsDialogState extends State<_WorkLogColumnsDialog> {
                 shrinkWrap: true,
                 buildDefaultDragHandles: false,
                 itemCount: columns.length,
-                onReorder: (oldIndex, newIndex) {
-                  if (newIndex > oldIndex) newIndex--;
+                onReorderItem: (oldIndex, newIndex) {
                   final ordered = [...columns];
                   final moving = ordered.removeAt(oldIndex);
                   ordered.insert(newIndex, moving);

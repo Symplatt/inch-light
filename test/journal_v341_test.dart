@@ -1,25 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:inch_light/widgets/directional_dismissible.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
-import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:inch_light/constants/app_colors.dart';
 import 'package:inch_light/main.dart';
 import 'package:inch_light/models/journal_entry.dart';
 import 'package:inch_light/models/journal_table.dart';
 import 'package:inch_light/models/task_model.dart';
 import 'package:inch_light/providers/app_provider.dart';
+import 'package:inch_light/screens/cycle_page.dart';
 import 'package:inch_light/screens/journal_editor_page.dart';
 import 'package:inch_light/screens/journal_image_page.dart';
 import 'package:inch_light/screens/journal_page.dart';
-import 'package:inch_light/screens/cycle_page.dart';
 import 'package:inch_light/screens/todo_page.dart';
 import 'package:inch_light/widgets/deadline_label.dart';
-import 'package:inch_light/widgets/position_border.dart';
+import 'package:inch_light/widgets/directional_dismissible.dart';
 import 'package:inch_light/widgets/journal_body.dart';
+import 'package:inch_light/widgets/position_border.dart';
 import 'package:inch_light/widgets/swipe_delete_card.dart';
-import 'package:inch_light/constants/app_colors.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 JournalEntry note(List<dynamic> ops) => JournalEntry(
   id: 'focus-note',

@@ -1,13 +1,11 @@
 import 'dart:io';
 import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_quill/flutter_quill.dart' as q;
 import 'package:flutter_quill/src/editor/widgets/proxy.dart';
-import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:inch_light/main.dart';
 import 'package:inch_light/models/journal_entry.dart';
 import 'package:inch_light/models/journal_table.dart';
@@ -15,9 +13,13 @@ import 'package:inch_light/providers/app_provider.dart';
 import 'package:inch_light/screens/journal_editor_page.dart';
 import 'package:inch_light/screens/settings_page.dart';
 import 'package:inch_light/utils/journal_controller.dart';
-import 'package:inch_light/utils/journal_operations.dart';
 import 'package:inch_light/utils/journal_markdown.dart';
+import 'package:inch_light/utils/journal_operations.dart';
 import 'package:inch_light/widgets/journal_chain_dialog.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/review_fonts.dart';
 
 JournalEntry note(
   String title,
@@ -454,17 +456,7 @@ void main() {
     addTearDown(t.view.resetDevicePixelRatio);
     final output = Platform.environment['INCH_REVIEW_DIR'];
     if (output != null) {
-      for (final (family, path) in [
-        ('ReviewSans', 'C:/Windows/Fonts/msyh.ttc'),
-        (
-          'MaterialIcons',
-          'C:/Users/CJZ/.cache/inch-light-tools/flutter/bin/cache/artifacts/material_fonts/materialicons-regular.otf',
-        ),
-      ]) {
-        final loader = FontLoader(family)
-          ..addFont(File(path).readAsBytes().then(ByteData.sublistView));
-        await t.runAsync(loader.load);
-      }
+      await t.runAsync(() => loadReviewFonts(['ReviewSans']));
     }
     final p = AppProvider();
     await t.runAsync(() => p.ready);

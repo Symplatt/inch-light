@@ -2,7 +2,7 @@
 
 一日千录是一款 Android 本地应用，用于管理待办事项、书写笔记、查看时历倒计时和使用小工具。
 
-当前版本：**3.26.0**（构建 170）。已发布版本及安装包见 [GitHub Releases](https://github.com/Symplatt/inch-light/releases)。
+当前版本：**3.26.1**（构建 172）。已发布版本及安装包见 [GitHub Releases](https://github.com/Symplatt/inch-light/releases)。
 
 ## 安装
 
@@ -149,3 +149,12 @@
 更新详情显示正文的字数统计，标题行支持折叠模块及子模块，右上角可统一展开或收起、复制 Markdown；折叠时仍可通过加号新增，保存后展开。左滑分组名称清空当前版本中该分组的事项，模块包含子模块，分组配置保留。上一次的周期剩余天数按实际时间差向下取整，剩余不足一天显示“不足1天”，记为今天后转至下一个周期。
 
 列表选择窗口最大高度为 454 逻辑像素，长列表可滚动；新建时历窗口在键盘开合时保持高度。工具图标及外框统一使用黑白灰。
+
+## 开发与扩展
+
+- 页面在 `lib/screens/`，复用控件在 `lib/widgets/`，业务模型和 JSON 读写在 `lib/models/`。主模块的顺序和用于存档的 ID 定义在 `lib/models/app_module.dart`，导航页面和底栏按枚举匹配。
+- 新增工具时，在 `lib/screens/tool_catalog.dart` 的 `AppTool` 登记稳定 ID、显示名称、图标和页面构造函数。工具网格、打开页面和恢复上次工具共用这条记录。已有 ID 用于识别旧设置。
+- 页面通过 `AppProvider` 读写数据。待办与时历、记录、工具的实现分别在 `lib/providers/task_calendar_state.dart`、`journal_state.dart`、`tool_state.dart`。待办与时历共用写入队列，记录和五个工具分别使用各自的队列。新增持久化业务数据时，同步接入启动加载和完整备份的导入、导出。新增需要备份的设置时，在 `lib/utils/backup_preferences.dart` 登记键与类型。
+- 记录编辑页面使用 `lib/widgets/journal_format_bar.dart` 的格式栏。Flutter 调用 Android 的通道集中在 `lib/utils/platform_channels.dart`，Android 的数据导入、备份导出和笔记图片导出各有独立处理类。
+- Dart 源码、测试和开发工具用 `dart format lib test tool` 格式化。检查规范可运行 `flutter analyze --no-pub lib test tool`。Kotlin 和 Gradle Kotlin 脚本采用 ktfmt 的 `--kotlinlang-style`，桌面 C++ 采用仓库的 `.clang-format`。本地编辑器补丁见 [Quill 补丁说明](vendor/flutter_quill/PATCHES.md)。
+- 需要生成测试截图时可用 `INCH_REVIEW_FONT` 指定中文字体文件。Windows 默认使用系统微软雅黑，Material 图标取自应用资源。

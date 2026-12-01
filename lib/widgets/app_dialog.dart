@@ -32,7 +32,6 @@ class AppDialog extends Dialog {
   });
 
   factory AppDialog.from(Dialog dialog) => AppDialog(
-    child: dialog.child,
     backgroundColor: dialog.backgroundColor,
     elevation: dialog.elevation,
     shadowColor: dialog.shadowColor,
@@ -42,6 +41,7 @@ class AppDialog extends Dialog {
     clipBehavior: dialog.clipBehavior,
     constraints: dialog.constraints,
     semanticsRole: dialog.semanticsRole,
+    child: dialog.child,
   );
 
   @override
@@ -99,7 +99,7 @@ class AppDialog extends Dialog {
                   ),
               clipBehavior:
                   clipBehavior ?? dialogTheme.clipBehavior ?? Clip.none,
-              child: this.child,
+              child: child,
             ),
           ),
         ),

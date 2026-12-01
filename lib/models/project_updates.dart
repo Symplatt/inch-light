@@ -50,11 +50,11 @@ class ProjectUpdate {
     required this.id,
     required this.version,
     required this.date,
-    required String content,
+    required this._content,
     this.note,
     this.completed = false,
     this.items = const [],
-  }) : _content = content;
+  });
   final String id;
   final String version;
   final DateTime date;
@@ -120,7 +120,7 @@ class UpdateProject {
   final DateTime? updatedAt;
   final List<ProjectUpdate> updates;
   final List<ProjectModule> modules;
-  DateTime get editedAt => updates.fold(
+  late final DateTime editedAt = updates.fold<DateTime>(
     updatedAt ?? DateTime(1970),
     (latest, u) => u.editedAt.isAfter(latest) ? u.editedAt : latest,
   );

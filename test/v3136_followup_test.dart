@@ -1,13 +1,15 @@
 import 'dart:convert';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:inch_light/providers/app_provider.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_quill/flutter_quill.dart' as q;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:inch_light/providers/app_provider.dart';
+import 'package:inch_light/screens/journal_editor_page.dart';
 import 'package:inch_light/utils/journal_controller.dart';
 import 'package:inch_light/utils/journal_markdown_import.dart';
-import 'package:inch_light/screens/journal_editor_page.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'journal_v3135_test.dart' as f;
 
 void main() {
@@ -66,8 +68,9 @@ void main() {
     final ops = journalMarkdownInsertion(
       '==**高亮**== <u>下划线</u> ^上标^ ~下标~',
     )!.delta.toJson();
-    for (final key in ['background', 'underline', 'script'])
+    for (final key in ['background', 'underline', 'script']) {
       expect(ops.any((op) => op['attributes']?[key] != null), true);
+    }
     expect(
       ops.any(
         (op) =>

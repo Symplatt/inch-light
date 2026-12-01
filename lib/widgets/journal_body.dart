@@ -1,8 +1,9 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
-import '../models/journal_table.dart';
+
 import '../constants/journal_colors.dart';
+import '../models/journal_table.dart';
 import 'journal_table.dart';
 
 quill.DefaultTextBlockStyle journalBlock(double size) =>

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:inch_light/constants/app_colors.dart';
 import 'package:inch_light/providers/app_provider.dart';
 import 'package:inch_light/utils/deadline.dart';
 import 'package:inch_light/widgets/deadline_label.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

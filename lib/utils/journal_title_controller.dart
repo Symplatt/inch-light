@@ -1,9 +1,9 @@
-import 'dart:ui' show FontFeature;
+import 'package:flutter/material.dart';
 import 'package:flutter_quill/quill_delta.dart';
+
 import '../models/journal_entry.dart';
 import 'journal_markdown.dart';
 import 'journal_operations.dart';
-import 'package:flutter/material.dart';
 
 /// Keep source offsets intact: selection and copying use the original Markdown.
 /// Only complete pairs render; IME composition remains ordinary editable text.
@@ -38,8 +38,9 @@ TextSpan journalTitleSpan(String source, TextStyle? style) {
   for (final match in pattern.allMatches(source)) {
     // Escaped delimiters are literal text.
     if (match.start > 0 && source[match.start - 1] == r'\') continue;
-    if (match.start > at)
+    if (match.start > at) {
       children.add(TextSpan(text: source.substring(at, match.start)));
+    }
     final group = List.generate(
       10,
       (i) => i + 2,

@@ -23,24 +23,17 @@ Iterable<_UpdateGroup> _updateGroups(
   UpdateProject project,
   ProjectUpdate update,
 ) sync* {
-  final items = update.items.where(projectUpdateItemHasContent);
+  final byGroup = <(String, String?), List<ProjectUpdateItem>>{};
+  for (final item in update.items.where(projectUpdateItemHasContent)) {
+    (byGroup[(item.moduleId, item.childId)] ??= []).add(item);
+  }
   for (final module in project.modules) {
-    final direct = items
-        .where((item) => item.moduleId == module.id && item.childId == null)
-        .toList();
+    final direct = byGroup[(module.id, null)] ?? const <ProjectUpdateItem>[];
     final children = <_UpdateGroup>[
       for (final child in module.children)
-        (
-          module: module,
-          child: child,
-          items: items
-              .where(
-                (item) =>
-                    item.moduleId == module.id && item.childId == child.id,
-              )
-              .toList(),
-        ),
-    ].where((group) => group.items.isNotEmpty).toList();
+        if (byGroup[(module.id, child.id)] case final items?)
+          (module: module, child: child, items: items),
+    ];
     if (direct.isEmpty && children.isEmpty) continue;
     yield (module: module, child: null, items: direct);
     yield* children;

@@ -1,13 +1,14 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../providers/app_provider.dart';
 
 import '../constants/app_colors.dart';
-import 'todo_page.dart';
+import '../models/app_module.dart';
+import '../providers/app_provider.dart';
 import 'cycle_page.dart';
-import 'settings_page.dart';
 import 'journal_page.dart';
+import 'settings_page.dart';
+import 'todo_page.dart';
 import 'tools_page.dart';
 
 class MainScreen extends StatefulWidget {
@@ -18,9 +19,8 @@ class MainScreen extends StatefulWidget {
 }
 
 class _MainScreenState extends State<MainScreen> {
-  late int _currentIndex;
+  int _currentIndex = AppModule.todo.index;
   PageController? _pageController;
-  static const _modules = ['todo', 'journal', 'calendar', 'tools', 'settings'];
   bool _loaded = false;
   int _openLastToolRequest = 0;
   bool _openLastToolOnEntry = false;
@@ -30,8 +30,6 @@ class _MainScreenState extends State<MainScreen> {
   @override
   void initState() {
     super.initState();
-    _currentIndex = 0;
-
     _restoreModule();
   }
 
@@ -40,7 +38,8 @@ class _MainScreenState extends State<MainScreen> {
     await provider.ready;
     if (!mounted) return;
     setState(() {
-      _currentIndex = _modules.indexOf(provider.lastModule);
+      _currentIndex =
+          (AppModule.fromId(provider.lastModule) ?? AppModule.todo).index;
       _pageController = PageController(initialPage: _currentIndex);
       _loaded = true;
     });
@@ -60,16 +59,14 @@ class _MainScreenState extends State<MainScreen> {
     });
     _pageController?.jumpToPage(index);
     final provider = context.read<AppProvider>();
-    provider.setLastModule(_modules[index]);
-    if (index == 2) provider.markCalendarAlertsSeen();
+    provider.setLastModule(AppModule.values[index].id);
+    if (index == AppModule.calendar.index) provider.markCalendarAlertsSeen();
   }
 
   @override
   Widget build(BuildContext context) {
     if (!_loaded) return const Scaffold(body: SizedBox.expand());
-    final alerts = context.select<AppProvider, (bool, bool)>(
-      (p) => (p.hasCalendarAlerts, p.hasNewCalendarAlerts),
-    );
+    final alerts = context.select((AppProvider p) => p.calendarAlertStatus);
     return Scaffold(
       body: Listener(
         onPointerDown: (event) {
@@ -87,21 +84,24 @@ class _MainScreenState extends State<MainScreen> {
           final delta = event.localPosition - _headerStart;
           if (delta.dx.abs() < 48 || delta.dy.abs() > 24) return;
           final next = _currentIndex + (delta.dx < 0 ? 1 : -1);
-          if (next >= 0 && next < _modules.length) _onTabTapped(next);
+          if (next >= 0 && next < AppModule.values.length) _onTabTapped(next);
         },
         child: PageView(
           controller: _pageController,
           physics: const NeverScrollableScrollPhysics(),
           children: [
-            const TodoPage(),
-            const JournalPage(),
-            const CyclePage(),
-            ToolsPage(
-              active: _currentIndex == 3,
-              openLastRequest: _openLastToolRequest,
-              openLastOnEntry: _openLastToolOnEntry,
-            ),
-            const SettingsPage(),
+            for (final module in AppModule.values)
+              switch (module) {
+                AppModule.todo => const TodoPage(),
+                AppModule.journal => const JournalPage(),
+                AppModule.calendar => const CyclePage(),
+                AppModule.tools => ToolsPage(
+                  active: _currentIndex == AppModule.tools.index,
+                  openLastRequest: _openLastToolRequest,
+                  openLastOnEntry: _openLastToolOnEntry,
+                ),
+                AppModule.settings => const SettingsPage(),
+              },
           ],
         ),
       ),
@@ -114,10 +114,13 @@ class _MainScreenState extends State<MainScreen> {
                 ),
                 (recognizer) => recognizer.onLongPressStart = (details) {
                   final itemWidth =
-                      MediaQuery.sizeOf(context).width / _modules.length;
-                  if ((details.localPosition.dx / itemWidth).floor() != 3)
+                      MediaQuery.sizeOf(context).width /
+                      AppModule.values.length;
+                  if ((details.localPosition.dx / itemWidth).floor() !=
+                      AppModule.tools.index) {
                     return;
-                  _onTabTapped(3, openLastTool: true);
+                  }
+                  _onTabTapped(AppModule.tools.index, openLastTool: true);
                 },
               ),
         },
@@ -131,70 +134,73 @@ class _MainScreenState extends State<MainScreen> {
           selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w400),
           elevation: 2,
           items: [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.check_circle_outline),
-              activeIcon: Icon(Icons.check_circle),
-              label: '待办',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.edit_note_outlined),
-              label: '记录',
-            ),
-            BottomNavigationBarItem(
-              icon: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  const Icon(Icons.calendar_month_outlined),
-                  if (alerts.$1)
-                    Positioned(
-                      right: alerts.$2 ? -10 : -3,
-                      top: -4,
-                      child: alerts.$2
-                          ? Container(
-                              key: const ValueKey('calendar-new'),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 3,
-                                vertical: 1,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.danger,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: const Text(
-                                'new',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 9,
-                                  height: 1,
+            for (final module in AppModule.values)
+              switch (module) {
+                AppModule.todo => BottomNavigationBarItem(
+                  icon: Icon(Icons.check_circle_outline),
+                  activeIcon: Icon(Icons.check_circle),
+                  label: '待办',
+                ),
+                AppModule.journal => BottomNavigationBarItem(
+                  icon: Icon(Icons.edit_note_outlined),
+                  label: '记录',
+                ),
+                AppModule.calendar => BottomNavigationBarItem(
+                  icon: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      const Icon(Icons.calendar_month_outlined),
+                      if (alerts.hasAlerts)
+                        Positioned(
+                          right: alerts.hasNew ? -10 : -3,
+                          top: -4,
+                          child: alerts.hasNew
+                              ? Container(
+                                  key: const ValueKey('calendar-new'),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 3,
+                                    vertical: 1,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.danger,
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: const Text(
+                                    'new',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 9,
+                                      height: 1,
+                                    ),
+                                  ),
+                                )
+                              : Container(
+                                  key: const ValueKey('calendar-dot'),
+                                  width: 6,
+                                  height: 6,
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.danger,
+                                    shape: BoxShape.circle,
+                                  ),
                                 ),
-                              ),
-                            )
-                          : Container(
-                              key: const ValueKey('calendar-dot'),
-                              width: 6,
-                              height: 6,
-                              decoration: const BoxDecoration(
-                                color: AppColors.danger,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                    ),
-                ],
-              ),
-              label: '时历',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.grid_view_outlined),
-              activeIcon: Icon(Icons.grid_view_rounded),
-              label: '工具',
-              // The default tooltip claims long presses after 500 ms.
-              tooltip: '',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.settings_outlined),
-              activeIcon: Icon(Icons.settings),
-              label: '设置',
-            ),
+                        ),
+                    ],
+                  ),
+                  label: '时历',
+                ),
+                AppModule.tools => BottomNavigationBarItem(
+                  icon: Icon(Icons.grid_view_outlined),
+                  activeIcon: Icon(Icons.grid_view_rounded),
+                  label: '工具',
+                  // The default tooltip claims long presses after 500 ms.
+                  tooltip: '',
+                ),
+                AppModule.settings => BottomNavigationBarItem(
+                  icon: Icon(Icons.settings_outlined),
+                  activeIcon: Icon(Icons.settings),
+                  label: '设置',
+                ),
+              },
           ],
         ),
       ),

@@ -10,10 +10,10 @@ import '../widgets/app_dialog.dart';
 import '../widgets/swipe_delete_card.dart';
 import '../widgets/tool_edit_dialog.dart';
 
-final _sortedLastTimeCategories =
-    lastTimeCategories.where((category) => category != '其他').toList()
-      ..sort((a, b) => JournalNameKey(a).compareTo(JournalNameKey(b)))
-      ..add('其他');
+final _sortedLastTimeCategories = sortedByJournalName(
+  lastTimeCategories.where((category) => category != '其他'),
+  (category) => category,
+)..add('其他');
 
 String _lastDateLabel(LastTimeItem item) => item.startDate == null
     ? toolDateText(item.lastDate)
@@ -306,23 +306,27 @@ class _LastTimePageState extends State<LastTimePage>
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
-    final items =
-        provider.lastTime.items
-            .where((i) => _category == null || i.category == _category)
-            .toList()
-          ..sort((a, b) {
-            int priority(LastTimeItem item) {
-              if (item.period == null) return 1;
-              return item.remainingDays(_now) == 0 ? 0 : 2;
-            }
+    int priority(LastTimeItem item) {
+      if (item.period == null) return 1;
+      return item.remainingDays(_now) == 0 ? 0 : 2;
+    }
 
-            final group = priority(a).compareTo(priority(b));
-            if (group != 0) return group;
-            final days = b.elapsedDays(_now).compareTo(a.elapsedDays(_now));
-            return days == 0
-                ? JournalNameKey(a.name).compareTo(JournalNameKey(b.name))
-                : days;
-          });
+    final items = sortedByJournalName(
+      [
+        for (final item in provider.lastTime.items)
+          if (_category == null || item.category == _category)
+            (
+              item: item,
+              priority: priority(item),
+              days: item.elapsedDays(_now),
+            ),
+      ],
+      (row) => row.item.name,
+      compareFirst: (a, b) {
+        final group = a.priority.compareTo(b.priority);
+        return group != 0 ? group : b.days.compareTo(a.days);
+      },
+    );
     return Scaffold(
       appBar: AppBar(
         leading: BackButton(onPressed: widget.onBack),
@@ -394,7 +398,7 @@ class _LastTimePageState extends State<LastTimePage>
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                         itemCount: items.length,
                         itemBuilder: (context, index) {
-                          final item = items[index];
+                          final item = items[index].item;
                           return SwipeDeleteCard(
                             key: ValueKey(item.id),
                             id: item.id,

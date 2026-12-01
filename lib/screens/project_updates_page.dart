@@ -1,22 +1,22 @@
-import '../widgets/directional_dismissible.dart';
-import '../utils/clipboard.dart';
-import '../utils/project_update_note.dart';
-import 'project_update_editor_page.dart';
-
-import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
+
 import '../constants/app_colors.dart';
 import '../models/project_updates.dart';
 import '../providers/app_provider.dart';
+import '../utils/clipboard.dart';
 import '../utils/journal_sort.dart';
+import '../utils/project_update_note.dart';
 import '../widgets/app_dialog.dart';
+import '../widgets/directional_dismissible.dart';
 import '../widgets/journal_export_icon.dart';
-import '../widgets/tool_restore.dart';
 import '../widgets/swipe_delete_card.dart';
 import '../widgets/tool_edit_dialog.dart';
+import '../widgets/tool_restore.dart';
+import 'project_update_editor_page.dart';
 
 class ProjectUpdatesPage extends StatefulWidget {
   const ProjectUpdatesPage({super.key, required this.onBack});
@@ -112,13 +112,11 @@ class _ProjectUpdatesPageState extends State<ProjectUpdatesPage> {
   Future<void> _projects() async {
     final provider = context.read<AppProvider>();
     final data = provider.projectUpdates;
-    final projects = [...data.projects]
-      ..sort((a, b) {
-        final byTime = b.editedAt.compareTo(a.editedAt);
-        return byTime != 0
-            ? byTime
-            : JournalNameKey(a.name).compareTo(JournalNameKey(b.name));
-      });
+    final projects = sortedByJournalName(
+      data.projects,
+      (project) => project.name,
+      compareFirst: (a, b) => b.editedAt.compareTo(a.editedAt),
+    );
     final result = await showDialog<({String id, String action})>(
       context: context,
       builder: (ctx) => AppAlertDialog(

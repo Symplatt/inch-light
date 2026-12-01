@@ -159,16 +159,16 @@ class RichTextProxy extends SingleChildRenderObjectWidget {
   @override
   RenderParagraphProxy createRenderObject(BuildContext context) {
     return RenderParagraphProxy(
-      null,
-      textStyle,
-      textAlign,
-      textDirection,
-      textScaler,
-      strutStyle,
-      locale,
-      textWidthBasis,
-      textHeightBehavior,
-    )
+        null,
+        textStyle,
+        textAlign,
+        textDirection,
+        textScaler,
+        strutStyle,
+        locale,
+        textWidthBasis,
+        textHeightBehavior,
+      )
       ..inlineCodeOffsets = inlineCodeOffsets
       ..reserveCodeInset = reserveCodeInset;
   }

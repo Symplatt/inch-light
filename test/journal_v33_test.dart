@@ -1,12 +1,11 @@
 import 'dart:io';
 import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
-import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:inch_light/main.dart';
 import 'package:inch_light/models/journal_entry.dart';
 import 'package:inch_light/providers/app_provider.dart';
@@ -19,6 +18,10 @@ import 'package:inch_light/utils/journal_shortcuts.dart';
 import 'package:inch_light/widgets/journal_collection_dialog.dart';
 import 'package:inch_light/widgets/journal_export_icon.dart';
 import 'package:inch_light/widgets/journal_format_icon.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/review_fonts.dart';
 
 JournalEntry note(String id, {List<dynamic>? document, String? folder}) =>
     JournalEntry(
@@ -608,20 +611,9 @@ void main() {
       await setup;
       final previews = Platform.environment['INCH_REVIEW_DIR'];
       if (previews != null) {
-        await t.runAsync(() async {
-          final bytes = await File(
-            Platform.environment['INCH_REVIEW_FONT'] ??
-                'C:/Windows/Fonts/msyh.ttc',
-          ).readAsBytes();
-          for (final family in ['Roboto', 'Microsoft YaHei', 'Ahem']) {
-            final loader = FontLoader(family)
-              ..addFont(Future.value(ByteData.sublistView(bytes)));
-            await loader.load();
-          }
-          final icons = FontLoader('MaterialIcons')
-            ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
-          await icons.load();
-        });
+        await t.runAsync(
+          () => loadReviewFonts(['Roboto', 'Microsoft YaHei', 'Ahem']),
+        );
       }
       await mount(t, p, const JournalPage());
       await t.longPress(find.text('写作札记'));

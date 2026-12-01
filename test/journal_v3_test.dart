@@ -2,19 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:inch_light/models/journal_entry.dart';
 import 'package:inch_light/models/journal_table.dart';
 import 'package:inch_light/providers/app_provider.dart';
+import 'package:inch_light/screens/cycle_page.dart';
 import 'package:inch_light/screens/journal_editor_page.dart';
 import 'package:inch_light/screens/journal_page.dart';
 import 'package:inch_light/screens/main_screen.dart';
 import 'package:inch_light/screens/settings_page.dart';
-import 'package:inch_light/screens/cycle_page.dart';
+import 'package:inch_light/utils/journal_markdown.dart';
 import 'package:inch_light/widgets/journal_table.dart';
 import 'package:inch_light/widgets/section_heading.dart';
-import 'package:inch_light/utils/journal_markdown.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

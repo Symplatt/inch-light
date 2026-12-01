@@ -1,21 +1,22 @@
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_quill/flutter_quill.dart' as q;
-import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:inch_light/models/journal_entry.dart';
 import 'package:inch_light/providers/app_provider.dart';
 import 'package:inch_light/screens/journal_editor_page.dart';
 import 'package:inch_light/screens/settings_page.dart';
 import 'package:inch_light/screens/todo_page.dart';
 import 'package:inch_light/utils/journal_controller.dart';
-import 'package:inch_light/utils/journal_operations.dart';
 import 'package:inch_light/utils/journal_markdown.dart';
 import 'package:inch_light/utils/journal_markdown_import.dart';
-import 'package:inch_light/widgets/journal_collection_strip.dart';
+import 'package:inch_light/utils/journal_operations.dart';
 import 'package:inch_light/widgets/app_dialog.dart';
+import 'package:inch_light/widgets/journal_collection_strip.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 JournalEntry note(List<dynamic> document) => JournalEntry(
   id: 'check-3135',

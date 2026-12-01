@@ -1,16 +1,17 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_quill/flutter_quill.dart' as q;
-import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:inch_light/providers/app_provider.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:inch_light/models/journal_entry.dart';
+import 'package:inch_light/providers/app_provider.dart';
 import 'package:inch_light/screens/journal_editor_page.dart';
 import 'package:inch_light/utils/journal_controller.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class CountingController extends JournalController {
   CountingController()

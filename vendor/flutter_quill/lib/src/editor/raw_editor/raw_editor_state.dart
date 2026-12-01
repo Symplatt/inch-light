@@ -1,4 +1,3 @@
-import '../widgets/heading_spacing.dart';
 import 'dart:async' show StreamSubscription, Timer;
 import 'dart:convert' show jsonDecode, jsonEncode;
 import 'dart:math' as math;
@@ -27,6 +26,7 @@ import '../../document/nodes/node.dart';
 import '../editor.dart';
 import '../widgets/cursor.dart';
 import '../widgets/default_styles.dart';
+import '../widgets/heading_spacing.dart';
 import '../widgets/link.dart';
 import '../widgets/proxy.dart';
 import '../widgets/text/text_block.dart';

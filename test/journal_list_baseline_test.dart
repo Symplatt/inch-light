@@ -1,10 +1,13 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_quill/flutter_quill.dart' as q;
 import 'package:flutter_quill/src/editor/widgets/proxy.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:inch_light/widgets/journal_body.dart';
+
+import 'support/review_fonts.dart';
 
 void main() {
   testWidgets(
@@ -18,13 +21,14 @@ void main() {
           ).existsSync()) {
         sdk = sdk.parent;
       }
-      if (File('C:/Windows/Fonts/msyh.ttc').existsSync()) {
+      final hanFont = reviewHanFont;
+      if (hanFont != null) {
         for (final (family, path) in [
           (
             'ListLatin',
             '${sdk.path}/bin/cache/artifacts/material_fonts/roboto-regular.ttf',
           ),
-          ('ListHan', 'C:/Windows/Fonts/msyh.ttc'),
+          ('ListHan', hanFont.path),
         ]) {
           await t.runAsync(() async {
             final loader = FontLoader(family)

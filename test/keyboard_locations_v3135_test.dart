@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:inch_light/models/journal_table.dart';
+import 'package:inch_light/screens/cycle_page.dart';
 import 'package:inch_light/screens/journal_editor_page.dart';
 import 'package:inch_light/screens/journal_page.dart';
 import 'package:inch_light/screens/todo_page.dart';
-import 'package:inch_light/screens/cycle_page.dart';
+import 'package:inch_light/widgets/app_dialog.dart';
+import 'package:inch_light/widgets/date_time_sheet.dart';
 import 'package:inch_light/widgets/journal_collection_dialog.dart';
 import 'package:inch_light/widgets/journal_table.dart';
-import 'package:inch_light/widgets/date_time_sheet.dart';
-import 'package:inch_light/widgets/app_dialog.dart';
-import 'package:inch_light/models/journal_table.dart';
+
 import 'journal_v3135_test.dart' as fixture;
 
 Future<void> checkFields(

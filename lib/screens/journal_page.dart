@@ -1,6 +1,3 @@
-import '../utils/journal_title_controller.dart';
-import '../widgets/app_dialog.dart';
-import '../utils/clipboard.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -8,13 +5,16 @@ import 'package:provider/provider.dart';
 import '../constants/app_colors.dart';
 import '../models/journal_entry.dart';
 import '../providers/app_provider.dart';
-import '../widgets/journal_tags.dart';
+import '../utils/clipboard.dart';
+import '../utils/journal_markdown.dart';
+import '../utils/journal_title_controller.dart';
+import '../widgets/app_dialog.dart';
 import '../widgets/journal_collection_dialog.dart';
 import '../widgets/journal_collection_strip.dart';
-import '../widgets/position_border.dart';
 import '../widgets/journal_export_icon.dart';
+import '../widgets/journal_tags.dart';
+import '../widgets/position_border.dart';
 import '../widgets/swipe_delete_card.dart';
-import '../utils/journal_markdown.dart';
 import 'journal_editor_page.dart';
 
 class JournalPage extends StatelessWidget {
@@ -236,9 +236,7 @@ class _JournalPageState extends State<_JournalView>
       barrierColor: Colors.black.withValues(alpha: .22),
       builder: (_) => JournalDeleteCollectionDialog(
         title: folder.title,
-        count: provider.journalEntries
-            .where((e) => e.collectionId == folder.id)
-            .length,
+        count: provider.journalEntryCount(folder.id),
       ),
     );
     if (deleteNotes == null) return;
@@ -396,16 +394,19 @@ class _JournalPageState extends State<_JournalView>
     }
   }
 
-  bool _inCollection(JournalEntry entry, List<JournalCollection> collections) =>
+  Map<String, String> _collectionTitles(List<JournalCollection> collections) =>
+      {for (final folder in collections.reversed) folder.id: folder.title};
+
+  bool _inCollection(JournalEntry entry, Map<String, String> titles) =>
       _selectedCollection != null
       ? entry.collectionId == _selectedCollection
-      : entry.collectionId == null ||
-            !collections.any((c) => c.id == entry.collectionId);
+      : !titles.containsKey(entry.collectionId);
 
   Future<void> _exportCollection() async {
     final provider = context.read<AppProvider>();
+    final titles = _collectionTitles(provider.journalCollections);
     final entries = provider.journalEntries.where(
-      (e) => _inCollection(e, provider.journalCollections),
+      (e) => _inCollection(e, titles),
     );
     try {
       await copyText(journalCollectionToMarkdown(entries));
@@ -453,17 +454,13 @@ class _JournalPageState extends State<_JournalView>
         children: [
           JournalCollectionListTile(
             name: '默认',
-            trailing: Text(
-              '${provider.journalEntries.where((e) => e.collectionId == null).length}',
-            ),
+            trailing: Text('${provider.journalEntryCount(null)}'),
             onTap: () => Navigator.pop(ctx, ''),
           ),
           for (final folder in provider.journalCollections)
             JournalCollectionListTile(
               name: folder.title,
-              trailing: Text(
-                '${provider.journalEntries.where((e) => e.collectionId == folder.id).length}',
-              ),
+              trailing: Text('${provider.journalEntryCount(folder.id)}'),
               onTap: () => Navigator.pop(ctx, folder.id),
             ),
         ],
@@ -481,9 +478,7 @@ class _JournalPageState extends State<_JournalView>
           final folders = provider.journalCollections;
           Widget tile(String? id, String name) => JournalCollectionListTile(
             name: name,
-            trailing: Text(
-              '${provider.journalEntries.where((e) => id == null ? e.collectionId == null : e.collectionId == id).length}',
-            ),
+            trailing: Text('${provider.journalEntryCount(id)}'),
             selected: _selectedCollection == id,
             onTap: () {
               Navigator.pop(dialogContext);
@@ -579,25 +574,25 @@ class _JournalPageState extends State<_JournalView>
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
-    if (_selectedCollection != null &&
-        !provider.journalCollections.any((c) => c.id == _selectedCollection)) {
-      _selectedCollection = null;
-    }
     final collections = provider.journalCollections;
+    final titles = _collectionTitles(collections);
+    if (!titles.containsKey(_selectedCollection)) _selectedCollection = null;
     final query = _query.trim().toLowerCase();
-    final matches = provider.journalEntries.where(
-      (entry) =>
-          query.isEmpty ||
-          entry.title.toLowerCase().contains(query) ||
-          entry.tags.any((tag) => tag.toLowerCase().contains(query)),
-    );
-    final localEntries = matches
-        .where((e) => _inCollection(e, collections))
-        .toList();
-    final otherEntries = query.isEmpty
-        ? <JournalEntry>[]
-        : matches.where((e) => !_inCollection(e, collections)).toList();
-    final entries = [...localEntries, ...otherEntries];
+    final localEntries = <JournalEntry>[];
+    final otherEntries = <JournalEntry>[];
+    for (final entry in provider.journalEntries) {
+      if (query.isNotEmpty &&
+          !entry.title.toLowerCase().contains(query) &&
+          !entry.tags.any((tag) => tag.toLowerCase().contains(query))) {
+        continue;
+      }
+      if (_inCollection(entry, titles)) {
+        localEntries.add(entry);
+      } else if (query.isNotEmpty) {
+        otherEntries.add(entry);
+      }
+    }
+    final entries = localEntries.followedBy(otherEntries);
     final notes = <Widget>[
       for (final entry in entries) ...[
         if (query.isNotEmpty &&
@@ -606,7 +601,7 @@ class _JournalPageState extends State<_JournalView>
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Text(
-              _inCollection(entry, collections) ? '本合集' : '其他合集',
+              _inCollection(entry, titles) ? '本合集' : '其他合集',
               style: const TextStyle(fontSize: 13, color: Color(0xFF606060)),
             ),
           ),
@@ -639,9 +634,9 @@ class _JournalPageState extends State<_JournalView>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (query.isNotEmpty && !_inCollection(entry, collections))
+                    if (query.isNotEmpty && !_inCollection(entry, titles))
                       Text(
-                        '来自 ${collections.where((c) => c.id == entry.collectionId).firstOrNull?.title ?? "默认"}',
+                        '来自 ${titles[entry.collectionId] ?? "默认"}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(

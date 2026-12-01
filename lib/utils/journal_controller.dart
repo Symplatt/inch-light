@@ -1,9 +1,10 @@
-import '../models/journal_entry.dart';
-import 'journal_markdown.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_quill/quill_delta.dart';
+
+import '../models/journal_entry.dart';
 import '../models/journal_table.dart';
+import 'journal_markdown.dart';
 import 'journal_markdown_import.dart';
 
 /// Select a table on the first backspace and delete it on the next one. Keeping
@@ -60,22 +61,19 @@ class JournalController extends quill.QuillController {
               updatedAt: DateTime(1970),
             ),
           )
-        : document.getPlainText(
-            range.start,
-            range.end - range.start,
-            includeEmbeds: true,
-          );
+        : document.getPlainText(range.start, range.end - range.start);
     copiedImageUrl = null;
     _copiedMarkdown = formatted ? text : null;
     _copiedDocument = formatted ? delta : null;
     Clipboard.setData(ClipboardData(text: text));
-    if (!copy)
+    if (!copy) {
       replaceText(
         range.start,
         range.end - range.start,
         '',
         TextSelection.collapsed(offset: range.start),
       );
+    }
     return true;
   }
 
@@ -91,8 +89,9 @@ class JournalController extends quill.QuillController {
           : (attrs?[attribute.key] == attribute.value);
       final data = op['insert'];
       if (data is String) {
-        for (var i = 0; i < data.length; i++)
+        for (var i = 0; i < data.length; i++) {
           active.add(match && data[i] != '\n');
+        }
       } else {
         active.add(false);
       }
@@ -107,8 +106,12 @@ class JournalController extends quill.QuillController {
     if (!before || !after) return false;
     var start = position - 1;
     var end = position + 1;
-    while (start > 0 && active[start - 1]) start--;
-    while (end < active.length && active[end]) end++;
+    while (start > 0 && active[start - 1]) {
+      start--;
+    }
+    while (end < active.length && active[end]) {
+      end++;
+    }
     formatText(start, end - start, quill.Attribute.clone(attribute, null));
     formatSelection(quill.Attribute.clone(attribute, null));
     return true;
@@ -531,15 +534,23 @@ class JournalController extends quill.QuillController {
     quill.Attribute? attribute, {
     bool shouldNotifyListeners = true,
   }) {
-    if (attribute == null || !['list', 'blockquote'].contains(attribute.key)) {
-      super.formatText(
-        index,
-        len,
-        attribute,
-        shouldNotifyListeners: shouldNotifyListeners,
-      );
+    if (attribute != null &&
+        (attribute.key == 'list' || attribute.key == 'blockquote') &&
+        _formatMixedBlocks(index, len, attribute)) {
+      if (shouldNotifyListeners) notifyListeners();
       return;
     }
+    super.formatText(
+      index,
+      len,
+      attribute,
+      // Quill 11.6 passes false for batched edits; this override must forward it.
+      // ignore: experimental_member_use
+      shouldNotifyListeners: shouldNotifyListeners,
+    );
+  }
+
+  bool _formatMixedBlocks(int index, int len, quill.Attribute attribute) {
     final other = attribute.key == 'list' ? 'blockquote' : 'list';
     final lines = <({int at, Map<String, dynamic> attributes})>[];
     var start = 0;
@@ -566,13 +577,7 @@ class JournalController extends quill.QuillController {
       offset += insert.length;
     }
     if (!lines.any((line) => line.attributes[other] != null)) {
-      super.formatText(
-        index,
-        len,
-        attribute,
-        shouldNotifyListeners: shouldNotifyListeners,
-      );
-      return;
+      return false;
     }
     final delta = Delta();
     var at = 0;
@@ -588,7 +593,7 @@ class JournalController extends quill.QuillController {
       at = line.at + 1;
     }
     document.compose(delta, quill.ChangeSource.local);
-    if (shouldNotifyListeners) notifyListeners();
+    return true;
   }
 
   @override
