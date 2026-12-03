@@ -323,10 +323,7 @@ class _TodoPageState extends State<TodoPage> {
                   initiallyExpanded: collection.isExpanded,
                   onExpansionChanged: (_) =>
                       provider.toggleCollectionExpand(collection.id),
-                  tilePadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 2,
-                  ),
+                  tilePadding: const EdgeInsets.fromLTRB(16, 2, 8, 2),
                   subtitle: nearest == null
                       ? null
                       : DeadlineLabel(
@@ -344,6 +341,10 @@ class _TodoPageState extends State<TodoPage> {
                     ),
                   ),
                   trailing: IconButton(
+                    constraints: const BoxConstraints.tightFor(
+                      width: 48,
+                      height: 48,
+                    ),
                     icon: const Icon(
                       Icons.add,
                       size: 24,
@@ -511,12 +512,18 @@ class _TodoPageState extends State<TodoPage> {
                     : null,
               ),
               trailing: task.isPinned || task.isBottom
-                  ? Icon(
-                      task.isPinned
-                          ? Icons.vertical_align_top
-                          : Icons.vertical_align_bottom,
-                      size: 18,
-                      color: AppColors.textGrey,
+                  ? SizedBox(
+                      width: 32,
+                      height: 48,
+                      child: Center(
+                        child: Icon(
+                          task.isPinned
+                              ? Icons.vertical_align_top
+                              : Icons.vertical_align_bottom,
+                          size: 18,
+                          color: AppColors.textGrey,
+                        ),
+                      ),
                     )
                   : null,
               titleAlignment: ListTileTitleAlignment.center,

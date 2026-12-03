@@ -251,6 +251,7 @@ class JournalTableBuilder extends quill.EmbedBuilder {
     this.selectedOffset,
     this.onDelete,
     this.onMoveDown,
+    this.onCopy,
     this.tableKeys,
     this.fontSize = 18,
     this.letterSpacing = .5,
@@ -262,6 +263,7 @@ class JournalTableBuilder extends quill.EmbedBuilder {
   final ValueChanged<String>? onDelete;
   final ValueChanged<String>? onMoveDown;
   final Map<String, GlobalKey>? tableKeys;
+  final VoidCallback? onCopy;
   final double fontSize;
   final double letterSpacing;
   final double lineHeight;
@@ -289,6 +291,7 @@ class JournalTableBuilder extends quill.EmbedBuilder {
           letterSpacing: letterSpacing,
           lineHeight: lineHeight,
           onChanged: onChanged,
+          onCopy: onCopy,
           readOnly: embedContext.readOnly,
           autofocus: autofocusId == table.id,
           onDelete: onDelete == null ? null : () => onDelete!(table.id),

@@ -539,9 +539,21 @@ List<dynamic> transformJournalDocument(
         !['header', 'code-block'].any(line.attributes.containsKey)) {
       _normalizeSentenceEnding(line.atoms);
     }
-    if (operation == JournalOperation.normalizeSpaces &&
-        !line.attributes.containsKey('header')) {
-      line.atoms = _normalize(line.atoms);
+    if (operation == JournalOperation.normalizeSpaces) {
+      if (line.attributes.containsKey('header')) {
+        // Headings only lose edge whitespace; retain internal spacing and styles.
+        var start = 0;
+        var end = line.atoms.length;
+        while (start < end && _space(line.atoms[start])) {
+          start++;
+        }
+        while (end > start && _space(line.atoms[end - 1])) {
+          end--;
+        }
+        line.atoms = line.atoms.sublist(start, end);
+      } else {
+        line.atoms = _normalize(line.atoms);
+      }
     }
   }
   if (operation == JournalOperation.shuffleBullets) {

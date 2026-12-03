@@ -157,6 +157,7 @@ class JournalTable extends StatefulWidget {
     this.readOnly = false,
     this.onDelete,
     this.onMoveDown,
+    this.onCopy,
     this.fontSize = 18,
     this.letterSpacing = .5,
     this.lineHeight = 1.5,
@@ -167,6 +168,7 @@ class JournalTable extends StatefulWidget {
   final bool readOnly;
   final VoidCallback? onDelete;
   final VoidCallback? onMoveDown;
+  final VoidCallback? onCopy;
   final double fontSize;
   final double letterSpacing;
   final double lineHeight;
@@ -318,6 +320,7 @@ class _JournalTableState extends State<JournalTable> {
       widget.onMoveDown?.call();
       return;
     }
+    widget.onCopy?.call();
     var message = '表格 Markdown 已复制';
     try {
       await copyText(journalTableToMarkdown(_data));
@@ -511,6 +514,7 @@ class _JournalTableState extends State<JournalTable> {
                   maxWidth: 280,
                   maxHeight: appListDialogMaxHeight,
                 ),
+                requestFocus: false,
                 onOpened: () => setState(() => _menuOpen = true),
                 onCanceled: () => setState(() => _menuOpen = false),
                 onSelected: _tableAction,

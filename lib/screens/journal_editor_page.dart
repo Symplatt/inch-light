@@ -643,9 +643,7 @@ class JournalEditorState extends State<_JournalEditorView>
     var title = _title.text;
     for (final op in operations) {
       document = transformJournalDocument(document, op);
-      if (op != JournalOperation.normalizeSpaces) {
-        title = transformJournalTitle(title, op);
-      }
+      title = transformJournalTitle(title, op);
     }
     _restoring = true;
     final previous = _editor.document;
@@ -959,6 +957,7 @@ class JournalEditorState extends State<_JournalEditorView>
             lineHeight: _pageStyle.lineHeight,
             onChanged: _updateTable,
             onDelete: _deleteTable,
+            onCopy: _stayBrowsing,
             onMoveDown: (id) => _editor.moveTableDown(id),
             autofocusId: _newTableId,
             selectedOffset: _editor.selection.isCollapsed
@@ -1156,7 +1155,7 @@ class JournalEditorState extends State<_JournalEditorView>
                       child: _bodyEditor(context),
                     ),
                   ),
-                  if (keyboardVisible)
+                  if (keyboardVisible && !projectInline)
                     JournalFormatBar(
                       projectMode: widget.projectMode,
                       alignToBody: projectInline,

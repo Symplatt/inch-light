@@ -121,23 +121,16 @@ class _ProjectUpdatesPageState extends State<ProjectUpdatesPage> {
       context: context,
       builder: (ctx) => AppAlertDialog(
         constraints: appListDialogConstraints,
-        titlePadding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        titlePadding: const EdgeInsets.fromLTRB(24, 12, 16, 0),
+        title: Row(
           children: [
-            TextButton.icon(
-              style: TextButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                padding: EdgeInsets.zero,
-                alignment: Alignment.centerLeft,
-                foregroundColor: AppColors.textGrey,
-              ),
+            const Expanded(child: Text('切换项目')),
+            IconButton(
+              tooltip: '新增项目',
+              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
               onPressed: () => Navigator.pop(ctx, (id: '', action: 'add')),
-              icon: const Icon(Icons.add, size: 20),
-              label: const Text('新增项目'),
+              icon: const Icon(Icons.add, size: 24),
             ),
-            const SizedBox(height: 8),
-            const Text('切换项目'),
           ],
         ),
         contentPadding: appSelectionContentPadding,
@@ -173,7 +166,10 @@ class _ProjectUpdatesPageState extends State<ProjectUpdatesPage> {
                     onLongPress: () =>
                         Navigator.pop(ctx, (id: project.id, action: 'edit')),
                     trailing: project.id == data.selected?.id
-                        ? const Icon(Icons.check, size: 20)
+                        ? const SizedBox(
+                            width: 32,
+                            child: Center(child: Icon(Icons.check, size: 20)),
+                          )
                         : null,
                   ),
                 ),
@@ -409,17 +405,53 @@ class _ProjectUpdatesPageState extends State<ProjectUpdatesPage> {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
-                                    Text(
-                                      update.version,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        height: 1.25,
-                                        decoration: update.completed
-                                            ? TextDecoration.lineThrough
-                                            : TextDecoration.none,
-                                      ),
+                                    Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            update.version,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 16,
+                                              height: 1.25,
+                                              decoration: update.completed
+                                                  ? TextDecoration.lineThrough
+                                                  : TextDecoration.none,
+                                            ),
+                                          ),
+                                        ),
+                                        if (update.completed) ...[
+                                          const SizedBox(width: 8),
+                                          Transform.translate(
+                                            offset: const Offset(0, -2),
+                                            child: Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 8,
+                                                    vertical: 3,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: AppColors.divider,
+                                                borderRadius:
+                                                    BorderRadius.circular(4),
+                                              ),
+                                              child: const Text(
+                                                '已完成',
+                                                style: TextStyle(
+                                                  color: AppColors.textGrey,
+                                                  fontSize: 12,
+                                                  // 不继承正文行高，避免标签撑高标题行。
+                                                  height: 1,
+                                                  fontWeight: FontWeight.w400,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ],
                                     ),
                                     if (preview.trim().isNotEmpty) ...[
                                       const SizedBox(height: 8),

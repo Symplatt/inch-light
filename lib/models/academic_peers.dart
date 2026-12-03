@@ -35,6 +35,7 @@ class AcademicPeer {
     required this.profile,
     this.manualRelation,
     this.note = '',
+    this.isPinned = false,
   });
   final String id;
   final String name;
@@ -42,6 +43,17 @@ class AcademicPeer {
   final AcademicProfile profile;
   final String? manualRelation;
   final String note;
+  final bool isPinned;
+
+  AcademicPeer withPinned(bool value) => AcademicPeer(
+    id: id,
+    name: name,
+    gender: gender,
+    profile: profile,
+    manualRelation: manualRelation,
+    note: note,
+    isPinned: value,
+  );
 
   // Explicit relationships take priority over the inferred admission cohort.
   String? relationTo(AcademicProfile? me) {
@@ -68,6 +80,7 @@ class AcademicPeer {
     ...profile.toJson(),
     'manualRelation': manualRelation,
     'note': note,
+    'isPinned': isPinned,
   };
 
   factory AcademicPeer.fromJson(Map<String, dynamic> json) {
@@ -78,6 +91,7 @@ class AcademicPeer {
       profile: AcademicProfile.fromJson(json),
       manualRelation: json['manualRelation'] as String?,
       note: json['note'] as String? ?? '',
+      isPinned: json['isPinned'] as bool? ?? false,
     );
     if (peer.id.isEmpty ||
         peer.name.trim().isEmpty ||

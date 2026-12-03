@@ -94,30 +94,39 @@ void main() {
     },
   );
 
-  test('Space management preserves H1 H2 H3 and their inline attributes', () {
-    for (final level in [1, 2, 3]) {
-      final source = <dynamic>[
-        {
-          'insert': '  中文 English  标题 ',
-          'attributes': {'bold': true},
-        },
-        {
-          'insert': '\n',
-          'attributes': {'header': level},
-        },
-        {'insert': '  正文hello  world\n'},
-      ];
-      final result = transformJournalDocument(
-        source,
-        JournalOperation.normalizeSpaces,
-      );
-      expect(result.take(2), source.take(2));
-      expect(
-        q.Document.fromJson(result).toPlainText(),
-        '  中文 English  标题 \n正文 hello world\n',
-      );
-    }
-  });
+  test(
+    'Space management trims heading edges and preserves internal spaces and styles',
+    () {
+      for (final level in [1, 2, 3]) {
+        final source = <dynamic>[
+          {
+            'insert': '  中文 English  标题 ',
+            'attributes': {'bold': true},
+          },
+          {
+            'insert': '\n',
+            'attributes': {'header': level},
+          },
+          {'insert': '  正文hello  world\n'},
+        ];
+        final result = transformJournalDocument(
+          source,
+          JournalOperation.normalizeSpaces,
+        );
+        expect(result.take(2), [
+          {
+            'insert': '中文 English  标题',
+            'attributes': {'bold': true},
+          },
+          source[1],
+        ]);
+        expect(
+          q.Document.fromJson(result).toPlainText(),
+          '中文 English  标题\n正文 hello world\n',
+        );
+      }
+    },
+  );
 
   test(
     'Operation visibility follows content, including headings at either limit',

@@ -439,6 +439,7 @@ class _CalendarEditorState extends State<_CalendarEditor> {
                   context,
                   initialDate: _date,
                   dateOnly: _allDay,
+                  autoAdvanceDate: true,
                 );
                 if (picked != null && mounted) setState(() => _date = picked);
               },

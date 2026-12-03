@@ -10,6 +10,7 @@ import '../utils/journal_sort.dart';
 import '../widgets/app_dialog.dart';
 import '../widgets/swipe_delete_card.dart';
 import '../widgets/tool_edit_dialog.dart';
+import '../widgets/task_action_dialog.dart';
 
 class AcademicPeersPage extends StatefulWidget {
   const AcademicPeersPage({super.key, required this.onBack});
@@ -41,14 +42,11 @@ class _AcademicPeersPageState extends State<AcademicPeersPage> {
       data.peers,
       (peer) => peer.name,
       compareFirst: (a, b) {
-        final group = a
-            .seniorityGroup(data.me)
-            .compareTo(b.seniorityGroup(data.me));
-        if (group != 0) return group;
+        if (a.isPinned != b.isPinned) return a.isPinned ? -1 : 1;
         final aYear = a.profile.year;
         final bYear = b.profile.year;
-        if (aYear == null && bYear != null) return -1;
-        if (aYear != null && bYear == null) return 1;
+        if (aYear == null && bYear != null) return 1;
+        if (aYear != null && bYear == null) return -1;
         return (aYear ?? 0).compareTo(bYear ?? 0);
       },
     );
@@ -126,11 +124,51 @@ class _AcademicPeersPageState extends State<AcademicPeersPage> {
                         color: AppColors.surface,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
-                          side: const BorderSide(color: Color(0xFFE7E8EB)),
+                          side: BorderSide(
+                            width: 1,
+                            color: peer.isPinned
+                                ? AppColors.textGrey
+                                : const Color(0xFFE7E8EB),
+                          ),
                         ),
                         child: InkWell(
                           borderRadius: BorderRadius.circular(16),
                           onTap: () => _editPeer(peer),
+                          onLongPress: () => showTaskActionDialog(
+                            context,
+                            title: peer.name,
+                            actions: [
+                              TaskAction(
+                                label: peer.isPinned ? '取消置顶' : '置顶',
+                                icon: Icons.push_pin_outlined,
+                                onTap: () async {
+                                  try {
+                                    await provider.updateAcademicPeers(
+                                      (d) => AcademicPeersData(
+                                        me: d.me,
+                                        peers: d.peers
+                                            .map(
+                                              (p) => p.id == peer.id
+                                                  ? p.withPinned(!p.isPinned)
+                                                  : p,
+                                            )
+                                            .toList(),
+                                      ),
+                                    );
+                                  } catch (_) {
+                                    if (context.mounted)
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('保存失败，请重试'),
+                                        ),
+                                      );
+                                  }
+                                },
+                              ),
+                            ],
+                          ),
                           child: Padding(
                             padding: const EdgeInsets.all(16),
                             child: Column(
@@ -396,6 +434,7 @@ class _AcademicDialogState extends State<_AcademicDialog> {
         profile: profile,
         manualRelation: _manual ? _relation.text.trim() : null,
         note: _note.text.trim(),
+        isPinned: widget.peer?.isPinned ?? false,
       );
       final peers = [...data.peers];
       final index = peers.indexWhere((p) => p.id == peer.id);
