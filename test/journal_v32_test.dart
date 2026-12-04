@@ -53,7 +53,7 @@ void main() {
   }
 
   test(
-    'Bottom is exclusive with pin and survives import; deleted folder can preserve or remove notes',
+    'Bottom is exclusive with pin and survives import; deleting a folder removes only its notes',
     () async {
       final p = AppProvider();
       await p.ready;
@@ -72,13 +72,13 @@ void main() {
       expect(p.journalEntries.last.isBottom, isTrue);
       await p.removeJournalCollection(id);
       expect(p.journalCollections, isEmpty);
-      expect(p.journalEntries.last.collectionId, isNull);
+      expect(p.journalEntries.single.id, '普通');
       await p.addJournalCollection('第二个');
       final second = p.journalCollections.single.id;
       await p.saveJournalEntry(
         bottom.copyWith(collectionId: second, move: true),
       );
-      await p.removeJournalCollection(second, deleteEntries: true);
+      await p.removeJournalCollection(second);
       expect(p.journalEntries.single.id, '普通');
       p.dispose();
     },

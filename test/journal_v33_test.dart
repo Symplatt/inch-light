@@ -651,9 +651,9 @@ void main() {
       expect(find.byType(JournalDeleteCollectionDialog), findsOneWidget);
       expect(find.text('“写作札记” · 1 篇笔记'), findsOneWidget);
       await capture('delete-collection');
-      await t.tap(find.text('保留笔记，删除合集'));
+      await t.tap(find.text('删除合集和笔记'));
       await t.pumpAndSettle();
-      expect(p.journalEntries.single.collectionId, isNull);
+      expect(p.journalEntries, isEmpty);
       expect(p.journalCollections, isEmpty);
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox());

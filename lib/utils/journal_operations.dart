@@ -97,7 +97,7 @@ bool _space(_Atom atom) =>
     atom.value is String && RegExp(r'^\s$').hasMatch(atom.value);
 
 bool _spacedSymbol(dynamic value) =>
-    value is String && RegExp(r'^[+\-×÷/@\\]$').hasMatch(value);
+    value is String && RegExp(r'^[+\-×÷<>=＜＞＝≤≥≠≈/@\\]$').hasMatch(value);
 
 List<_Atom> _normalize(List<_Atom> atoms) {
   // Code spans are opaque except for whitespace at their two boundaries.
@@ -190,7 +190,7 @@ final _pairedPunctuation = RegExp(
 
 List<_Atom> _removeLeadingPunctuation(List<_Atom> atoms) {
   var leading = true;
-  return atoms.where((atom) {
+  final cleaned = atoms.where((atom) {
     if (!leading) return true;
     if (atom.attributes['code'] == true) {
       leading = false;
@@ -208,6 +208,14 @@ List<_Atom> _removeLeadingPunctuation(List<_Atom> atoms) {
     leading = false;
     return true;
   }).toList();
+  var end = cleaned.lastIndexWhere((a) => !_space(a));
+  while (end >= 0 &&
+      cleaned[end].attributes['code'] != true &&
+      [',', '，'].contains(cleaned[end].value)) {
+    cleaned.removeAt(end);
+    end = cleaned.lastIndexWhere((a) => !_space(a));
+  }
+  return cleaned;
 }
 
 bool _closingMark(_Atom atom) =>
@@ -272,9 +280,12 @@ bool _sentenceBeforePair(List<_Atom> atoms, int end) {
 
 final _standaloneWebUrl = RegExp(r'^https?://[^\s]+$', caseSensitive: false);
 
-void _normalizeSentenceEnding(List<_Atom> atoms) {
+void _normalizeSentenceEnding(List<_Atom> atoms, {bool omitPeriod = false}) {
   var last = atoms.lastIndexWhere((a) => !_space(a));
   if (last < 0) return;
+  if (atoms.every((atom) => _space(atom) || atom.attributes['code'] == true)) {
+    return;
+  }
   if (_standaloneWebUrl.hasMatch(
     atoms.map((atom) => atom.value).join().trim(),
   )) {
@@ -301,6 +312,15 @@ void _normalizeSentenceEnding(List<_Atom> atoms) {
       atoms.insert(last + 1, _Atom(closing, first.attributes));
       last++;
     }
+  }
+
+  if (omitPeriod) {
+    while (last >= 0 &&
+        atoms[last].attributes['code'] != true &&
+        ['。', '.'].contains(atoms[last].value)) {
+      atoms.removeAt(last--);
+    }
+    return;
   }
 
   // A trailing aside may follow an already complete sentence. Match its
@@ -450,6 +470,49 @@ List<_Line> _shuffle(List<_Line> lines, Random random) {
   return groups.expand((group) => group).toList();
 }
 
+// Keep nested lists independent while continuing the parent list after them.
+Set<_Line> _shortLists(List<_Line> lines) {
+  final result = <_Line>{};
+  final active = <int, List<_Line>>{};
+  void finish(int depth) {
+    final items = active.remove(depth)!;
+    final short = items.where((line) {
+      final text = line.atoms
+          .where((a) => a.value is String)
+          .map((a) => a.value)
+          .join()
+          .trim();
+      return text
+              .replaceFirst(RegExp(r'[。，,.]+$'), '')
+              .trimRight()
+              .runes
+              .length <=
+          20;
+    }).length;
+    if (short * 2 > items.length) result.addAll(items);
+  }
+
+  for (final line in lines) {
+    final type = line.attributes['list'];
+    String? kind(dynamic value) => ['checked', 'unchecked'].contains(value)
+        ? 'checklist'
+        : value as String?;
+    for (final depth in active.keys.toList()) {
+      if (type == null ||
+          depth > line.indent ||
+          (depth == line.indent &&
+              kind(active[depth]!.first.attributes['list']) != kind(type))) {
+        finish(depth);
+      }
+    }
+    if (type != null) (active[line.indent] ??= []).add(line);
+  }
+  for (final depth in active.keys.toList()) {
+    finish(depth);
+  }
+  return result;
+}
+
 List<dynamic> transformJournalDocument(
   List<dynamic> document,
   JournalOperation operation, {
@@ -462,6 +525,11 @@ List<dynamic> transformJournalDocument(
     ];
   }
   var lines = _lines(document);
+  final shortLists =
+      operation == JournalOperation.removeLeadingPunctuation ||
+          operation == JournalOperation.addSentencePeriods
+      ? _shortLists(lines)
+      : <_Line>{};
   if (operation == JournalOperation.clearBlankLines) {
     lines = lines.where((line) => !line.blank).toList();
   }
@@ -537,7 +605,10 @@ List<dynamic> transformJournalDocument(
         !line.blank &&
         line.atoms.every((a) => a.value is String) &&
         !['header', 'code-block'].any(line.attributes.containsKey)) {
-      _normalizeSentenceEnding(line.atoms);
+      _normalizeSentenceEnding(
+        line.atoms,
+        omitPeriod: shortLists.contains(line),
+      );
     }
     if (operation == JournalOperation.normalizeSpaces) {
       if (line.attributes.containsKey('header')) {

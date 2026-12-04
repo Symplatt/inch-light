@@ -407,7 +407,7 @@ class _ProjectUpdatesPageState extends State<ProjectUpdatesPage> {
                                   children: [
                                     Row(
                                       crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                                          CrossAxisAlignment.center,
                                       children: [
                                         Expanded(
                                           child: Text(
@@ -425,47 +425,32 @@ class _ProjectUpdatesPageState extends State<ProjectUpdatesPage> {
                                         ),
                                         if (update.completed) ...[
                                           const SizedBox(width: 8),
-                                          Transform.translate(
-                                            offset: const Offset(0, -2),
-                                            child: Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 8,
-                                                    vertical: 3,
-                                                  ),
-                                              decoration: BoxDecoration(
-                                                color: AppColors.divider,
-                                                borderRadius:
-                                                    BorderRadius.circular(4),
-                                              ),
-                                              child: const Text(
-                                                '已完成',
-                                                style: TextStyle(
-                                                  color: AppColors.textGrey,
-                                                  fontSize: 12,
-                                                  // 不继承正文行高，避免标签撑高标题行。
-                                                  height: 1,
-                                                  fontWeight: FontWeight.w400,
-                                                ),
-                                              ),
+                                          Semantics(
+                                            label: '已完成',
+                                            child: const CustomPaint(
+                                              size: Size.square(20),
+                                              painter: _CompletedCheckPainter(),
                                             ),
                                           ),
                                         ],
                                       ],
                                     ),
-                                    if (preview.trim().isNotEmpty) ...[
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        preview.replaceAll(RegExp(r'\s+'), ''),
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 14,
-                                          height: 1.45,
-                                          color: AppColors.textGrey,
-                                        ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      preview.trim().isEmpty
+                                          ? '暂无内容'
+                                          : preview.replaceAll(
+                                              RegExp(r'\s+'),
+                                              '',
+                                            ),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        height: 1.45,
+                                        color: AppColors.textGrey,
                                       ),
-                                    ],
+                                    ),
                                   ],
                                 ),
                               ),
@@ -542,4 +527,28 @@ class _ProjectNameDialogState extends State<_ProjectNameDialog> {
       );
     }),
   );
+}
+
+class _CompletedCheckPainter extends CustomPainter {
+  const _CompletedCheckPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..moveTo(size.width * .15, size.height * .50)
+      ..lineTo(size.width * .40, size.height * .75)
+      ..lineTo(size.width * .85, size.height * .25);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = Colors.black
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.4
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CompletedCheckPainter oldDelegate) => false;
 }

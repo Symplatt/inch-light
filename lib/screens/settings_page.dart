@@ -18,8 +18,8 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  static const _version = '3.26.3';
-  static const _buildNumber = 175;
+  static const _version = '3.26.5';
+  static const _buildNumber = 177;
   bool _busy = false;
   static final _infoButtonStyle = TextButton.styleFrom(
     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),

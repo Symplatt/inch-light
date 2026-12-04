@@ -229,22 +229,21 @@ class _JournalPageState extends State<_JournalView>
     }
   }
 
+  Future<bool?> _confirmDeleteCollection(JournalCollection folder) =>
+      showDialog<bool>(
+        context: context,
+        barrierColor: Colors.black.withValues(alpha: .22),
+        builder: (_) => JournalDeleteCollectionDialog(
+          title: folder.title,
+          count: context.read<AppProvider>().journalEntryCount(folder.id),
+        ),
+      );
+
   Future<void> _deleteCollection(JournalCollection folder) async {
     final provider = context.read<AppProvider>();
-    final deleteNotes = await showDialog<bool>(
-      context: context,
-      barrierColor: Colors.black.withValues(alpha: .22),
-      builder: (_) => JournalDeleteCollectionDialog(
-        title: folder.title,
-        count: provider.journalEntryCount(folder.id),
-      ),
-    );
-    if (deleteNotes == null) return;
+    if (await _confirmDeleteCollection(folder) != true) return;
     try {
-      await provider.removeJournalCollection(
-        folder.id,
-        deleteEntries: deleteNotes,
-      );
+      await provider.removeJournalCollection(folder.id);
       if (mounted && _selectedCollection == folder.id) {
         setState(() => _selectedCollection = null);
       }
@@ -492,14 +491,12 @@ class _JournalPageState extends State<_JournalView>
               for (final folder in folders)
                 SwipeDeleteCard(
                   key: ValueKey('collection-list-${folder.id}'),
+                  confirmDismiss: (_) => _confirmDeleteCollection(folder),
                   id: folder.id,
                   bottomMargin: 0,
                   onDeleted: () async {
                     try {
-                      await provider.removeJournalCollection(
-                        folder.id,
-                        deleteEntries: false,
-                      );
+                      await provider.removeJournalCollection(folder.id);
                     } catch (_) {
                       _error('合集删除失败，请重试');
                       rethrow;

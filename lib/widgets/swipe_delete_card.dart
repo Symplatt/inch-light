@@ -33,9 +33,11 @@ class SwipeDeleteCard extends StatefulWidget {
     this.bottomMargin = 12,
     this.direction = DismissDirection.endToStart,
     this.onSwipedRight,
+    this.confirmDismiss,
   });
   final String id;
   final bool enabled;
+  final ConfirmDismissCallback? confirmDismiss;
   final Widget child;
   final FutureOr<void> Function() onDeleted;
   final double radius;
@@ -119,6 +121,7 @@ class _SwipeDeleteCardState extends State<SwipeDeleteCard> {
                       });
                     }
                   },
+                  confirmDismiss: widget.confirmDismiss,
                   onDismissed: _delete,
                   child: widget.child,
                 ),

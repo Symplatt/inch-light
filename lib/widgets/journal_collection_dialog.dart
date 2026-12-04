@@ -273,9 +273,9 @@ class JournalDeleteCollectionDialog extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           choice(
-            label: '保留笔记，删除合集',
-            detail: '笔记移入默认合集',
-            icon: Icons.drive_file_move_outline,
+            label: '取消',
+            detail: '保留合集和笔记',
+            icon: Icons.close,
             delete: false,
           ),
           choice(

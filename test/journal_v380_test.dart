@@ -173,7 +173,7 @@ void main() {
         },
         {'insert': '\n'},
       ], op);
-      expect(plain(result), startsWith('正文，保留。\n列表。\n'));
+      expect(plain(result), startsWith('正文，保留。\n列表\n'));
       expect(result.first['attributes']['italic'], true);
       expect(result.any((a) => a['attributes']?['header'] == 2), true);
       expect(
@@ -189,6 +189,34 @@ void main() {
       );
       expect(updated.id, table.id);
       expect(updated.plainText, '单元格\n下一段');
+      List<dynamic> listDocument(List<String> items) => [
+        for (final item in items) ...[
+          {'insert': item},
+          {
+            'insert': '\n',
+            'attributes': {'list': 'bullet'},
+          },
+        ],
+      ];
+      final twenty = '字' * 20;
+      final long = '${twenty}长';
+      expect(
+        plain(
+          transformJournalDocument(
+            listDocument(['，短，', '$twenty。', '$long。']),
+            op,
+          ),
+        ),
+        '短\n$twenty\n$long\n',
+      );
+      expect(
+        plain(transformJournalDocument(listDocument(['短,', long]), op)),
+        '短。\n$long。\n',
+      );
+      expect(
+        transformJournalText('甲＞  乙  ≤丙', JournalOperation.normalizeSpaces),
+        '甲 ＞ 乙 ≤ 丙',
+      );
       expect(transformJournalText('？！', op), '');
       expect(transformJournalText('😀测试！', op), '😀测试！');
     },

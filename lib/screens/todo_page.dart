@@ -401,7 +401,6 @@ class _TodoPageState extends State<TodoPage> {
       onDismissed: (_) => provider.removeTask(task),
       background: Container(color: Colors.transparent),
       child: GestureDetector(
-        onTap: () => provider.toggleTaskCompletion(task),
         onLongPress: () => _showEditTaskDialog(context, task),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
@@ -417,14 +416,17 @@ class _TodoPageState extends State<TodoPage> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                task.isCompleted ? Icons.check_circle : Icons.circle_outlined,
-                color: task.isCompleted
-                    ? AppColors.success
-                    : AppColors.textGrey,
-                size: 28,
+              IconButton(
+                tooltip: task.isCompleted ? '标为未完成' : '完成事项',
+                onPressed: () => provider.toggleTaskCompletion(task),
+                icon: Icon(
+                  task.isCompleted ? Icons.check_circle : Icons.circle_outlined,
+                  color: task.isCompleted
+                      ? AppColors.success
+                      : AppColors.textGrey,
+                  size: 28,
+                ),
               ),
-              const SizedBox(height: 8),
               SizedBox(
                 height: 32,
                 child: Align(
@@ -487,29 +489,34 @@ class _TodoPageState extends State<TodoPage> {
                   ),
                 ),
           child: InkWell(
-            onTap: () => _completeTask(task, provider),
             onLongPress: () => _showEditTaskDialog(context, task),
             borderRadius: BorderRadius.circular(inCollection ? 0 : 16),
             child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 3,
-              ),
-              leading: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                width: 24,
-                height: 24,
-                decoration: BoxDecoration(
-                  color: checked ? AppColors.primary : Colors.transparent,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: checked ? AppColors.primary : AppColors.textGrey,
-                    width: 1.4,
-                  ),
+              contentPadding: const EdgeInsets.fromLTRB(4, 3, 16, 3),
+              horizontalTitleGap: 12,
+              leading: IconButton(
+                tooltip: checked ? '标为未完成' : '完成事项',
+                onPressed: () => _completeTask(task, provider),
+                constraints: const BoxConstraints.tightFor(
+                  width: 48,
+                  height: 48,
                 ),
-                child: checked
-                    ? const Icon(Icons.check, size: 16, color: Colors.white)
-                    : null,
+                icon: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: checked ? AppColors.primary : Colors.transparent,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: checked ? AppColors.primary : AppColors.textGrey,
+                      width: 1.4,
+                    ),
+                  ),
+                  child: checked
+                      ? const Icon(Icons.check, size: 16, color: Colors.white)
+                      : null,
+                ),
               ),
               trailing: task.isPinned || task.isBottom
                   ? SizedBox(

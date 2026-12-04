@@ -140,23 +140,11 @@ mixin _JournalState on _ProviderState {
     );
   }
 
-  Future<void> removeJournalCollection(
-    String id, {
-    bool deleteEntries = false,
-  }) async {
+  Future<void> removeJournalCollection(String id) async {
     await ready;
     if (!_journalCollections.any((c) => c.id == id)) return;
-    // Save notes before removing the folder so a failed write never strands them.
     await _persistJournal(
-      deleteEntries
-          ? _journalEntries.where((e) => e.collectionId != id).toList()
-          : _journalEntries
-                .map(
-                  (e) => e.collectionId == id
-                      ? e.copyWith(collectionId: null, move: true)
-                      : e,
-                )
-                .toList(),
+      _journalEntries.where((e) => e.collectionId != id).toList(),
     );
     await _persistJournalCollections(
       _journalCollections.where((c) => c.id != id).toList(),
