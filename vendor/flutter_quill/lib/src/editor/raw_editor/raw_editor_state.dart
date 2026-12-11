@@ -880,7 +880,19 @@ class QuillRawEditorState extends EditorState
     }
     final attrs = node.style.attributes;
     if (attrs.containsKey(Attribute.blockQuote.key)) {
-      return defaultStyles!.quote!.verticalSpacing;
+      final previous = node.previous;
+      final next = node.next;
+      final continuesBefore =
+          previous is Block &&
+          previous.style.attributes[Attribute.blockQuote.key]?.value == true;
+      final continuesAfter =
+          next is Block &&
+          next.style.attributes[Attribute.blockQuote.key]?.value == true;
+      final spacing = defaultStyles!.quote!.verticalSpacing;
+      return VerticalSpacing(
+        continuesBefore ? 0 : spacing.top,
+        continuesAfter ? 0 : spacing.bottom,
+      );
     } else if (attrs.containsKey(Attribute.codeBlock.key)) {
       return defaultStyles!.code!.verticalSpacing;
     } else if (attrs.containsKey(Attribute.indent.key)) {
@@ -1091,8 +1103,9 @@ class QuillRawEditorState extends EditorState
       }
     }
 
-    // in case customStyles changed in new widget
-    if (widget.config.customStyles != null) {
+    // Stable styles keep unchanged paragraph render caches valid.
+    if (widget.config.customStyles != oldWidget.config.customStyles &&
+        widget.config.customStyles != null) {
       _styles = _styles!.merge(widget.config.customStyles!);
     }
   }

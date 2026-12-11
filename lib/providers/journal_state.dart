@@ -1,5 +1,8 @@
 part of 'app_provider.dart';
 
+String _encodeJournalEntries(List<JournalEntry> entries) =>
+    jsonEncode(entries.map((entry) => entry.toJson()).toList());
+
 mixin _JournalState on _ProviderState {
   List<JournalEntry>? _sortedJournalEntries;
   List<JournalCollection>? _sortedJournalCollections;
@@ -290,7 +293,17 @@ mixin _JournalState on _ProviderState {
 
   Future<void> _persistJournal(List<JournalEntry> entries) {
     // Serialize snapshots so rapid edits cannot overwrite a newer save.
-    final encoded = jsonEncode(entries.map((e) => e.toJson()).toList());
+    final snapshot = List<JournalEntry>.of(entries);
+    var characters = 0;
+    for (final entry in snapshot) {
+      for (final op in entry.document) {
+        final insert = op['insert'];
+        if (insert is String) characters += insert.length;
+      }
+      if (characters >= 8000) break;
+    }
+    // Large saves must not block typing on the UI isolate. Capture the list
+    // before enqueueing and retain the existing write order and error path.
     final recent = jsonEncode(
       _recentlyDeleted.values
           .where((item) => _recoverable(item.deletedAt))
@@ -307,6 +320,9 @@ mixin _JournalState on _ProviderState {
       ..addAll(entries);
     _notifyJournalEntriesChanged();
     return _journalWrite.run(() async {
+      final encoded = characters >= 8000
+          ? await compute(_encodeJournalEntries, snapshot)
+          : _encodeJournalEntries(snapshot);
       final prefs = await SharedPreferences.getInstance();
       if (!await prefs.setString('journal_recently_deleted', recent)) {
         throw StateError('恢复记录保存失败');

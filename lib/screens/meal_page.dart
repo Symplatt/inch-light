@@ -276,6 +276,7 @@ class _MealPageState extends State<MealPage> {
                     children: [
                       TextButton(
                         style: TextButton.styleFrom(
+                          overlayColor: Colors.transparent,
                           minimumSize: const Size(0, 48),
                           padding: EdgeInsets.zero,
                           foregroundColor: AppColors.textGrey,
@@ -298,6 +299,7 @@ class _MealPageState extends State<MealPage> {
                       ),
                       TextButton(
                         style: TextButton.styleFrom(
+                          overlayColor: Colors.transparent,
                           minimumSize: const Size(0, 48),
                           padding: EdgeInsets.zero,
                           foregroundColor: AppColors.textGrey,
@@ -311,6 +313,7 @@ class _MealPageState extends State<MealPage> {
                       ),
                       TextButton(
                         style: TextButton.styleFrom(
+                          overlayColor: Colors.transparent,
                           minimumSize: const Size(0, 48),
                           padding: EdgeInsets.zero,
                           foregroundColor: AppColors.textGrey,
@@ -479,6 +482,7 @@ class _MealPageState extends State<MealPage> {
         title: OutlinedButton(
           onPressed: _menus,
           style: OutlinedButton.styleFrom(
+            overlayColor: Colors.transparent,
             foregroundColor: AppColors.textDark,
             backgroundColor: AppColors.surface,
             side: const BorderSide(color: Color(0xFFE7E8EB)),
@@ -690,6 +694,7 @@ class _DishListState extends State<_DishList> {
             trailing: IconButton(
               tooltip: '今天吃了${dish.name}',
               style: IconButton.styleFrom(
+                overlayColor: Colors.transparent,
                 fixedSize: const Size(48, 48),
                 foregroundColor: AppColors.textGrey,
                 side: const BorderSide(color: Color(0xFFD8DBE1)),

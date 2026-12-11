@@ -39,6 +39,50 @@ class MyApp extends StatelessWidget {
           quill.FlutterQuillLocalizations.localizationsDelegates,
       theme: ThemeData(
         scaffoldBackgroundColor: AppColors.bg,
+        splashFactory: NoSplash.splashFactory,
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        hoverColor: Colors.transparent,
+        focusColor: Colors.transparent,
+        iconButtonTheme: const IconButtonThemeData(
+          style: ButtonStyle(
+            overlayColor: WidgetStatePropertyAll(Colors.transparent),
+          ),
+        ),
+        textButtonTheme: const TextButtonThemeData(
+          style: ButtonStyle(
+            overlayColor: WidgetStatePropertyAll(Colors.transparent),
+          ),
+        ),
+        outlinedButtonTheme: const OutlinedButtonThemeData(
+          style: ButtonStyle(
+            overlayColor: WidgetStatePropertyAll(Colors.transparent),
+          ),
+        ),
+        elevatedButtonTheme: const ElevatedButtonThemeData(
+          style: ButtonStyle(
+            overlayColor: WidgetStatePropertyAll(Colors.transparent),
+          ),
+        ),
+        filledButtonTheme: const FilledButtonThemeData(
+          style: ButtonStyle(
+            overlayColor: WidgetStatePropertyAll(Colors.transparent),
+          ),
+        ),
+        checkboxTheme: const CheckboxThemeData(
+          overlayColor: WidgetStatePropertyAll(Colors.transparent),
+        ),
+        radioTheme: const RadioThemeData(
+          overlayColor: WidgetStatePropertyAll(Colors.transparent),
+        ),
+        switchTheme: const SwitchThemeData(
+          overlayColor: WidgetStatePropertyAll(Colors.transparent),
+        ),
+        floatingActionButtonTheme: const FloatingActionButtonThemeData(
+          splashColor: Colors.transparent,
+          hoverColor: Colors.transparent,
+          focusColor: Colors.transparent,
+        ),
         primaryColor: AppColors.primary,
         colorScheme: ColorScheme.fromSeed(seedColor: AppColors.primary)
             .copyWith(

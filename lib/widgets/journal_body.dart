@@ -156,7 +156,9 @@ Widget? journalLeading(
     return null;
   }
   final baseStyle = textStyle ?? journalBlock(18).style;
-  final style = node.style.attributes.containsKey('blockquote')
+  final style =
+      node is quill.Line &&
+          node.toDelta().last.attributes?['blockquote'] == true
       ? baseStyle.copyWith(color: const Color(0xFF898989))
       : baseStyle;
   final strut = StrutStyle.fromTextStyle(style);
@@ -189,7 +191,11 @@ Widget? journalLeading(
   // Quote inset is additional to the marker gutter, never a narrower gutter.
   return Padding(
     padding: EdgeInsets.only(
-      left: node.style.attributes.containsKey('blockquote') ? 10 : 0,
+      left:
+          node is quill.Line &&
+              node.toDelta().last.attributes?['blockquote'] == true
+          ? 10
+          : 0,
     ),
     child: Align(
       alignment: Alignment.topLeft,

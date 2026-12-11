@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:uuid/uuid.dart';
 
 import '../constants/app_colors.dart';
 import '../models/journal_entry.dart';
@@ -349,6 +352,11 @@ class _JournalPageState extends State<_JournalView>
                 onTap: () => Navigator.pop(context, 'bottom'),
               ),
               ListTile(
+                leading: const Icon(Icons.copy_outlined),
+                title: const Text('生成副本'),
+                onTap: () => Navigator.pop(context, 'duplicate'),
+              ),
+              ListTile(
                 leading: const Icon(Icons.drive_file_move_outline),
                 title: const Text('移动到合集'),
                 onTap: () => Navigator.pop(context, 'move'),
@@ -369,7 +377,21 @@ class _JournalPageState extends State<_JournalView>
       return;
     }
     try {
-      if (action == 'pin') {
+      if (action == 'duplicate') {
+        final now = DateTime.now();
+        await provider.saveJournalEntry(
+          JournalEntry(
+            id: const Uuid().v4(),
+            title: '${entry.title}-副本',
+            document: jsonDecode(jsonEncode(entry.document)) as List,
+            createdAt: now,
+            updatedAt: now,
+            tags: List.of(entry.tags),
+            collectionId: entry.collectionId,
+            titleBold: entry.titleBold,
+          ),
+        );
+      } else if (action == 'pin') {
         await provider.saveJournalEntry(
           entry.copyWith(isPinned: !entry.isPinned),
         );

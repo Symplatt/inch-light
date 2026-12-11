@@ -49,6 +49,11 @@ class JournalFormatBar extends StatelessWidget {
     }
     if (controller is JournalController) {
       final editor = controller as JournalController;
+      if (attribute.key == quill.Attribute.blockQuote.key) {
+        editor.toggleQuote();
+        onFormat();
+        return;
+      }
       if (attribute.key == quill.Attribute.list.key) {
         editor.formatList(attribute);
         onFormat();
@@ -114,6 +119,7 @@ class JournalFormatBar extends StatelessWidget {
                 (action ?? () => _format(attribute!))();
               },
               style: IconButton.styleFrom(
+                overlayColor: Colors.transparent,
                 iconSize: 24,
                 backgroundColor: selected
                     ? const Color(0xFFEDEDED)

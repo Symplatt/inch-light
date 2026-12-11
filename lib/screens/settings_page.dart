@@ -18,10 +18,11 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  static const _version = '3.26.5';
-  static const _buildNumber = 177;
+  static const _version = '3.27.1';
+  static const _buildNumber = 179;
   bool _busy = false;
   static final _infoButtonStyle = TextButton.styleFrom(
+    overlayColor: Colors.transparent,
     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
     minimumSize: Size.zero,
     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -421,8 +422,8 @@ class _SettingsPageState extends State<SettingsPage> {
                   excludeSemantics: true,
                   child: InkWell(
                     borderRadius: BorderRadius.circular(16),
-                    splashColor: const Color(0x0F000000),
-                    highlightColor: const Color(0x08000000),
+                    splashColor: Colors.transparent,
+                    highlightColor: Colors.transparent,
                     onTap: () async {
                       try {
                         await provider.setAutoOpenLastTool(

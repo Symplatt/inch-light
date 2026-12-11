@@ -173,6 +173,7 @@ class _JournalCollectionDialogState extends State<JournalCollectionDialog> {
               TextButton.icon(
                 onPressed: () => Navigator.pop(context, ''),
                 style: TextButton.styleFrom(
+                  overlayColor: Colors.transparent,
                   foregroundColor: AppColors.danger,
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                 ),
@@ -183,6 +184,7 @@ class _JournalCollectionDialogState extends State<JournalCollectionDialog> {
             FilledButton(
               onPressed: _input.text.trim().isEmpty ? null : _save,
               style: FilledButton.styleFrom(
+                overlayColor: Colors.transparent,
                 backgroundColor: AppColors.primary,
                 minimumSize: const Size(88, 44),
                 shape: RoundedRectangleBorder(

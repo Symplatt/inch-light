@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 
 import '../utils/journal_sort.dart';
 import '../widgets/tool_icon.dart';
@@ -6,6 +6,7 @@ import 'academic_peers_page.dart';
 import 'last_time_page.dart';
 import 'meal_page.dart';
 import 'project_updates_page.dart';
+import 'usage_statistics_page.dart';
 import 'work_log_page.dart';
 
 enum AppTool {
@@ -23,7 +24,13 @@ enum AppTool {
     ToolIcon.academicPeers,
     AcademicPeersPage.new,
   ),
-  lastTime('last_time', '上一次', ToolIcon.lastTime, LastTimePage.new);
+  lastTime('last_time', '上一次', ToolIcon.lastTime, LastTimePage.new),
+  usageStatistics(
+    'usage_statistics',
+    '使用统计',
+    Icon(Icons.bar_chart_rounded, size: 32, color: Color(0xFF454545)),
+    UsageStatisticsPage.new,
+  );
 
   const AppTool(this.id, this.label, this.icon, this.buildPage);
 

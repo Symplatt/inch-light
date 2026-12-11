@@ -45,6 +45,12 @@ TextSpan journalTitleSpan(String source, TextStyle? style) {
       10,
       (i) => i + 2,
     ).firstWhere((i) => match.group(i) != null);
+    if (group == 2) {
+      // Backticks remain literal in titles; no inline-code background or font.
+      children.add(TextSpan(text: match[0]));
+      at = match.end;
+      continue;
+    }
     final content = match.group(group)!;
     final opening = group == 2
         ? match.group(1)!.length

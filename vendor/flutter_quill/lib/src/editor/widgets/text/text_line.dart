@@ -1,7 +1,7 @@
 import 'dart:collection';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -63,6 +63,10 @@ class TextLine extends StatefulWidget {
 class _TextLineState extends State<TextLine> {
   bool _metaOrControlPressed = false;
 
+  Widget? _cachedText;
+  Object? _cachedConfiguration;
+  List<Object>? _cachedLeaves;
+
   UniqueKey _richTextKey = UniqueKey();
 
   final _linkRecognizers = <Node, GestureRecognizer>{};
@@ -105,6 +109,7 @@ class _TextLineState extends State<TextLine> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _cachedText = null;
     if (_pressedKeys == null) {
       _pressedKeys = QuillPressedKeys.of(context);
       _pressedKeys!.addListener(_pressedKeysChanged);
@@ -146,6 +151,53 @@ class _TextLineState extends State<TextLine> {
   Widget build(BuildContext context) {
     assert(debugCheckHasMediaQuery(context));
 
+    // Selection changes rebuild every line. Keep unchanged paragraph text out
+    // of span construction and shaping; embeds retain their live build path.
+    if (widget.line.hasEmbed) {
+      _cachedText = null;
+      return _buildText(context);
+    }
+    final composing = widget.composingRange;
+    final lineStart = composing.isValid && !composing.isCollapsed
+        ? widget.line.documentOffset
+        : 0;
+    final localComposing =
+        composing.isValid &&
+            !composing.isCollapsed &&
+            composing.start < lineStart + widget.line.length &&
+            composing.end > lineStart
+        ? (composing.start - lineStart, composing.end - lineStart)
+        : null;
+    final configuration = (
+      widget.line,
+      widget.line.style,
+      widget.line.parent?.style,
+      widget.styles,
+      widget.textDirection,
+      widget.readOnly,
+      widget.textSpanBuilder,
+      widget.customStyleBuilder,
+      widget.customRecognizerBuilder,
+      widget.controller,
+      widget.controller.config.requireScriptFontFeatures,
+      _metaOrControlPressed,
+      localComposing,
+    );
+    final leaves = <Object>[
+      for (final node in widget.line.children)
+        (node, (node as leaf.QuillText).value, node.style),
+    ];
+    if (_cachedText != null &&
+        configuration == _cachedConfiguration &&
+        listEquals(leaves, _cachedLeaves)) {
+      return _cachedText!;
+    }
+    _cachedConfiguration = configuration;
+    _cachedLeaves = leaves;
+    return _cachedText = _buildText(context);
+  }
+
+  Widget _buildText(BuildContext context) {
     if (widget.line.hasEmbed && widget.line.childCount == 1) {
       // Single child embeds can be expanded
       var embed = widget.line.children.single as Embed;
@@ -498,6 +550,11 @@ class _TextLineState extends State<TextLine> {
     }
 
     textStyle = textStyle.merge(toMerge);
+    // A list inside a quote keeps the quote color regardless of attribute order.
+    if (widget.line.toDelta().last.attributes?[Attribute.blockQuote.key] ==
+        true) {
+      textStyle = textStyle.copyWith(color: defaultStyles.quote!.style.color);
+    }
 
     final lineHeight = widget.line.style.attributes[Attribute.lineHeight.key];
     final x = <Attribute, TextStyle>{
@@ -953,14 +1010,14 @@ class RenderEditableTextLine extends RenderEditableBox {
     this.textDirection,
     this.textSelection,
     this.enableInteractiveSelection,
-    this.hasFocus,
+    bool hasFocus,
     this.devicePixelRatio,
     this.padding,
     this.color,
     this.cursorCont,
     this.inlineCodeStyle,
     this.decoration,
-  );
+  ) : _hasFocus = hasFocus;
 
   RenderBox? _leading;
   RenderContentProxyBox? _body;
@@ -969,7 +1026,14 @@ class RenderEditableTextLine extends RenderEditableBox {
   TextSelection textSelection;
   Color color;
   bool enableInteractiveSelection;
-  bool hasFocus = false;
+  bool _hasFocus;
+  bool get hasFocus => _hasFocus;
+  set hasFocus(bool value) {
+    if (_hasFocus == value) return;
+    _hasFocus = value;
+    safeMarkNeedsPaint();
+  }
+
   double devicePixelRatio;
   EdgeInsetsGeometry padding;
   CursorCont cursorCont;

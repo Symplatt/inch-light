@@ -133,7 +133,7 @@ class _ProjectUpdatesPageState extends State<ProjectUpdatesPage> {
             ),
           ],
         ),
-        contentPadding: appSelectionContentPadding,
+        contentPadding: const EdgeInsets.fromLTRB(24, 16, 16, 16),
         content: SizedBox(
           width: 320,
           child: ListView(
@@ -152,7 +152,7 @@ class _ProjectUpdatesPageState extends State<ProjectUpdatesPage> {
                   child: ListTile(
                     contentPadding: EdgeInsets.zero,
                     dense: true,
-                    minTileHeight: 40,
+                    minTileHeight: 48,
                     minVerticalPadding: 0,
                     title: Text(
                       project.name,
@@ -167,7 +167,7 @@ class _ProjectUpdatesPageState extends State<ProjectUpdatesPage> {
                         Navigator.pop(ctx, (id: project.id, action: 'edit')),
                     trailing: project.id == data.selected?.id
                         ? const SizedBox(
-                            width: 32,
+                            width: 48,
                             child: Center(child: Icon(Icons.check, size: 20)),
                           )
                         : null,
@@ -247,6 +247,7 @@ class _ProjectUpdatesPageState extends State<ProjectUpdatesPage> {
           onPressed: _projects,
           onLongPress: project == null ? null : () => _editProject(project),
           style: OutlinedButton.styleFrom(
+            overlayColor: Colors.transparent,
             foregroundColor: AppColors.textDark,
             backgroundColor: AppColors.surface,
             side: const BorderSide(color: Color(0xFFE7E8EB)),
@@ -423,16 +424,20 @@ class _ProjectUpdatesPageState extends State<ProjectUpdatesPage> {
                                             ),
                                           ),
                                         ),
-                                        if (update.completed) ...[
-                                          const SizedBox(width: 8),
-                                          Semantics(
-                                            label: '已完成',
-                                            child: const CustomPaint(
-                                              size: Size.square(20),
-                                              painter: _CompletedCheckPainter(),
-                                            ),
-                                          ),
-                                        ],
+                                        const SizedBox(width: 8),
+                                        SizedBox.square(
+                                          dimension: 20,
+                                          child: update.completed
+                                              ? Semantics(
+                                                  label: '已完成',
+                                                  child: const CustomPaint(
+                                                    size: Size.square(20),
+                                                    painter:
+                                                        _CompletedCheckPainter(),
+                                                  ),
+                                                )
+                                              : null,
+                                        ),
                                       ],
                                     ),
                                     const SizedBox(height: 8),
@@ -541,7 +546,7 @@ class _CompletedCheckPainter extends CustomPainter {
     canvas.drawPath(
       path,
       Paint()
-        ..color = Colors.black
+        ..color = const Color(0xFFAAAAAA)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 3.4
         ..strokeCap = StrokeCap.round

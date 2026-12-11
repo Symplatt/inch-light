@@ -207,6 +207,7 @@ List<PopupMenuEntry<JournalOperation>> journalOperationsMenu(
           Expanded(
             child: TextButton.icon(
               style: TextButton.styleFrom(
+                overlayColor: Colors.transparent,
                 foregroundColor: const Color(0xFF252525),
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 alignment: Alignment.centerLeft,

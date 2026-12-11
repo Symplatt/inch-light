@@ -67,6 +67,15 @@ bool _inlineShortcut(
   ];
   for (final (marker, attributes) in formats) {
     if (!prefix.endsWith(marker)) continue;
+    if (marker == '`' &&
+        controller.document
+                .queryChild(start)
+                .node
+                ?.style
+                .attributes['header'] !=
+            null) {
+      continue;
+    }
     final closing = prefix.length - marker.length;
     if (closing <= marker.length) continue;
     final opening = prefix.lastIndexOf(marker, closing - 1);

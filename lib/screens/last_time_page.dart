@@ -31,6 +31,8 @@ class _LastTimePageState extends State<LastTimePage>
   String? _category;
   DateTime _now = DateTime.now();
   Timer? _dayTimer;
+  final _movingListKey = GlobalKey<_LastTimeListState>();
+  final _pendingToday = <String>{};
 
   @override
   void initState() {
@@ -231,6 +233,7 @@ class _LastTimePageState extends State<LastTimePage>
                   builder: (context, constraints) {
                     final edit = OutlinedButton(
                       style: OutlinedButton.styleFrom(
+                        overlayColor: Colors.transparent,
                         minimumSize: const Size(0, 48),
                         foregroundColor: AppColors.textDark,
                         side: const BorderSide(color: AppColors.divider),
@@ -244,6 +247,7 @@ class _LastTimePageState extends State<LastTimePage>
                     );
                     final today = FilledButton(
                       style: FilledButton.styleFrom(
+                        overlayColor: Colors.transparent,
                         minimumSize: const Size(0, 48),
                         backgroundColor: AppColors.textDark,
                         textStyle: const TextStyle(fontWeight: FontWeight.w400),
@@ -285,6 +289,8 @@ class _LastTimePageState extends State<LastTimePage>
   }
 
   Future<void> _markToday(LastTimeItem item) async {
+    if (_movingListKey.currentState?.isMoving(item.id) ?? false) return;
+    if (!_pendingToday.add(item.id)) return;
     try {
       await context.read<AppProvider>().updateLastTime(
         (data) => data.copyWith(
@@ -300,6 +306,8 @@ class _LastTimePageState extends State<LastTimePage>
           context,
         ).showSnackBar(const SnackBar(content: Text('保存失败，请重试')));
       }
+    } finally {
+      _pendingToday.remove(item.id);
     }
   }
 
@@ -394,11 +402,11 @@ class _LastTimePageState extends State<LastTimePage>
                           style: TextStyle(color: AppColors.textGrey),
                         ),
                       )
-                    : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                        itemCount: items.length,
-                        itemBuilder: (context, index) {
-                          final item = items[index].item;
+                    : _LastTimeList(
+                        key: _movingListKey,
+                        category: _category,
+                        items: [for (final row in items) row.item],
+                        cardBuilder: (item) {
                           return SwipeDeleteCard(
                             key: ValueKey(item.id),
                             id: item.id,
@@ -497,6 +505,200 @@ class _LastTimePageState extends State<LastTimePage>
       ),
     );
   }
+}
+
+/// Keeps the list scroll position while a reset card moves to its sorted place.
+class _LastTimeList extends StatefulWidget {
+  const _LastTimeList({
+    super.key,
+    required this.category,
+    required this.items,
+    required this.cardBuilder,
+  });
+  final String? category;
+  final List<LastTimeItem> items;
+  final Widget Function(LastTimeItem) cardBuilder;
+
+  @override
+  State<_LastTimeList> createState() => _LastTimeListState();
+}
+
+class _LastTimeListState extends State<_LastTimeList>
+    with SingleTickerProviderStateMixin {
+  static const _duration = Duration(milliseconds: 280);
+  final _viewportKey = GlobalKey();
+  final _rowKeys = <String, GlobalKey>{};
+  final _scroll = ScrollController();
+  GlobalKey<AnimatedListState> _listKey = GlobalKey();
+  late List<LastTimeItem> _items = [...widget.items];
+  late final _motion = AnimationController(vsync: this, duration: _duration)
+    ..addStatusListener((status) {
+      if (status == AnimationStatus.completed && mounted) {
+        setState(() => _moving = null);
+      }
+    });
+  LastTimeItem? _moving;
+  Rect? _from;
+  double _toTop = 0;
+
+  bool isMoving(String id) => _moving?.id == id;
+
+  Rect? _rect(String id) {
+    final row = _rowKeys[id]?.currentContext?.findRenderObject();
+    final viewport = _viewportKey.currentContext?.findRenderObject();
+    if (row is! RenderBox || viewport is! RenderBox || !row.hasSize) {
+      return null;
+    }
+    return row.localToGlobal(Offset.zero, ancestor: viewport) & row.size;
+  }
+
+  void _replace() {
+    _motion.stop();
+    _moving = null;
+    _items = [...widget.items];
+    _listKey = GlobalKey();
+    _rowKeys.removeWhere((id, _) => !_items.any((item) => item.id == id));
+  }
+
+  @override
+  void didUpdateWidget(covariant _LastTimeList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final target = widget.items;
+    if (oldWidget.category != widget.category ||
+        target.length != _items.length ||
+        target.any((item) => !_items.any((old) => old.id == item.id))) {
+      _replace();
+      return;
+    }
+    final changed = target.where((item) {
+      final old = _items.firstWhere((old) => old.id == item.id);
+      return old.lastDate != item.lastDate;
+    }).toList();
+    final sameOrder = List.generate(
+      target.length,
+      (i) => i,
+    ).every((i) => target[i].id == _items[i].id);
+    if (sameOrder) {
+      _items = [...target];
+      return;
+    }
+    if (_moving != null ||
+        changed.length != 1 ||
+        MediaQuery.disableAnimationsOf(context)) {
+      _replace();
+      return;
+    }
+    final moved = changed.single;
+    final from = _items.indexWhere((item) => item.id == moved.id);
+    final to = target.indexWhere((item) => item.id == moved.id);
+    final remaining = [..._items]..removeAt(from);
+    final reordered = [...remaining]..insert(to, moved);
+    if (!List.generate(
+      target.length,
+      (i) => i,
+    ).every((i) => target[i].id == reordered[i].id)) {
+      _replace();
+      return;
+    }
+    final source = _rect(moved.id);
+    final destination = _rect(_items[to].id);
+    final viewport = _viewportKey.currentContext?.findRenderObject();
+    final list = _listKey.currentState;
+    if (source == null || viewport is! RenderBox || list == null) {
+      _replace();
+      return;
+    }
+    _from = source;
+    // Screen-external destinations exit through the viewport edge without
+    // scrolling the user's reading position or laying out the full list.
+    _toTop = destination == null
+        ? (to > from ? viewport.size.height : -source.height)
+        : (to > from ? destination.bottom - source.height : destination.top);
+    _moving = moved;
+    _items.removeAt(from);
+    list.removeItem(
+      from,
+      (_, animation) => SizeTransition(
+        sizeFactor: CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeInOutCubic,
+        ),
+        child: SizedBox(height: source.height),
+      ),
+      duration: _duration,
+    );
+    _items.insert(to, moved);
+    for (var i = 0; i < target.length; i++) {
+      _items[i] = target[i];
+    }
+    list.insertItem(to, duration: _duration);
+    _motion.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _motion.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ClipRect(
+    child: Stack(
+      key: _viewportKey,
+      children: [
+        NotificationListener<ScrollStartNotification>(
+          onNotification: (notification) {
+            // A user scroll takes precedence over the decorative overlay.
+            if (notification.dragDetails != null && _moving != null) {
+              setState(_replace);
+            }
+            return false;
+          },
+          child: AnimatedList(
+            key: _listKey,
+            controller: _scroll,
+            initialItemCount: _items.length,
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            itemBuilder: (_, index, animation) {
+              final item = _items[index];
+              return SizeTransition(
+                key: ValueKey(item.id),
+                sizeFactor: CurvedAnimation(
+                  parent: animation,
+                  curve: Curves.easeInOutCubic,
+                ),
+                child: KeyedSubtree(
+                  key: _rowKeys.putIfAbsent(item.id, GlobalKey.new),
+                  child: IgnorePointer(
+                    ignoring: _moving?.id == item.id,
+                    child: Opacity(
+                      opacity: _moving?.id == item.id ? 0 : 1,
+                      child: widget.cardBuilder(item),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        if (_moving != null && _from != null)
+          AnimatedBuilder(
+            animation: _motion,
+            builder: (_, child) => Positioned(
+              left: _from!.left,
+              width: _from!.width,
+              top:
+                  _from!.top +
+                  (_toTop - _from!.top) *
+                      Curves.easeInOutCubic.transform(_motion.value),
+              child: child!,
+            ),
+            child: IgnorePointer(child: widget.cardBuilder(_moving!)),
+          ),
+      ],
+    ),
+  );
 }
 
 class _LastTimeDialog extends StatefulWidget {

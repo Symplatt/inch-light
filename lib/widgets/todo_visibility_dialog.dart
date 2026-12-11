@@ -157,6 +157,7 @@ class _TodoVisibilityDialogState extends State<TodoVisibilityDialog> {
               children: [
                 TextButton(
                   style: TextButton.styleFrom(
+                    overlayColor: Colors.transparent,
                     backgroundColor: const Color(0xFFF2F3F5),
                     foregroundColor: const Color(0xFF606060),
                     fixedSize: const Size(68, 36),
@@ -170,6 +171,7 @@ class _TodoVisibilityDialogState extends State<TodoVisibilityDialog> {
                 const SizedBox(width: 10),
                 FilledButton(
                   style: FilledButton.styleFrom(
+                    overlayColor: Colors.transparent,
                     backgroundColor: const Color(0xFF171717),
                     foregroundColor: Colors.white,
                     fixedSize: const Size(68, 36),
@@ -189,6 +191,7 @@ class _TodoVisibilityDialogState extends State<TodoVisibilityDialog> {
   );
   Widget _quick(String label, VoidCallback onPressed) => OutlinedButton(
     style: OutlinedButton.styleFrom(
+      overlayColor: Colors.transparent,
       foregroundColor: const Color(0xFF252525),
       backgroundColor: const Color(0xFFF8F8F8),
       side: const BorderSide(color: Color(0xFFE6E6E6)),

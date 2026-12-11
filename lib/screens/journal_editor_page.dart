@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -113,10 +112,10 @@ class JournalEditorState extends State<_JournalEditorView>
   late final DateTime _createdAt;
   late DateTime _updatedAt;
   late List<String> _tags;
-  final List<String> _undo = [];
-  final List<String> _redo = [];
-  late String _current;
-  String? _saved;
+  final List<JournalEditorSnapshot> _undo = [];
+  final List<JournalEditorSnapshot> _redo = [];
+  late JournalEditorSnapshot _current;
+  JournalEditorSnapshot? _saved;
   Timer? _saveTimer;
   bool _restoring = false;
   bool _shortcutPending = false;
@@ -378,7 +377,7 @@ class JournalEditorState extends State<_JournalEditorView>
     });
   }
 
-  String _snapshot() => _contentCache.snapshot(
+  JournalEditorSnapshot _snapshot() => _contentCache.capture(
     document: _editor.document,
     title: _title.text,
     tags: _tags,
@@ -482,23 +481,20 @@ class JournalEditorState extends State<_JournalEditorView>
     if (source.isEmpty) return;
     target.add(_current);
     _current = source.removeLast();
-    final data = jsonDecode(_current) as Map<String, dynamic>;
+    final data = _current;
     final selection = _editor.selection;
     final titleSelection = _title.selection;
     _restoring = true;
     _title.value = TextEditingValue(
-      text: data['title'] as String,
+      text: data.title,
       selection: TextSelection.collapsed(
-        offset: titleSelection.extentOffset.clamp(
-          0,
-          (data['title'] as String).length,
-        ),
+        offset: titleSelection.extentOffset.clamp(0, (data.title).length),
       ),
     );
     final skipKeyboard = !_bodyFocus.hasFocus;
     _editor.skipRequestKeyboard = skipKeyboard;
     final oldDocument = _editor.document;
-    _editor.document = quill.Document.fromJson(data['document'] as List);
+    _editor.document = quill.Document.fromJson(data.document);
     _editor.skipRequestKeyboard = skipKeyboard;
     _editor.updateSelection(
       TextSelection.collapsed(
@@ -507,8 +503,8 @@ class JournalEditorState extends State<_JournalEditorView>
       quill.ChangeSource.local,
     );
     oldDocument.close();
-    _tags = (data['tags'] as List).cast<String>();
-    _titleBold = data['titleBold'] as bool? ?? false;
+    _tags = List<String>.from(data.tags);
+    _titleBold = data.titleBold;
     _restoring = false;
     _updatedAt = DateTime.now();
     _scheduleSave();
@@ -1117,6 +1113,7 @@ class JournalEditorState extends State<_JournalEditorView>
                 TextButton(
                   style: projectInline
                       ? TextButton.styleFrom(
+                          overlayColor: Colors.transparent,
                           padding: EdgeInsets.zero,
                           alignment: Alignment.centerRight,
                         )

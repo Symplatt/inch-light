@@ -110,6 +110,7 @@ MarkdownInsertion? journalMarkdownInsertion(String source) {
 
 class _MarkdownWriter {
   final delta = Delta();
+  bool _inHeading = false;
 
   void inline(md.Node node, Map<String, dynamic> attributes) {
     if (node is md.Text) {
@@ -138,7 +139,7 @@ class _MarkdownWriter {
       case 'del':
         next['strike'] = true;
       case 'code':
-        next['code'] = true;
+        if (!_inHeading) next['code'] = true;
       case 'a':
         next['link'] = node.attributes['href'];
       case 'img':
@@ -154,9 +155,11 @@ class _MarkdownWriter {
   }
 
   void paragraph(List<md.Node> nodes, Map<String, dynamic> attributes) {
+    _inHeading = attributes['header'] != null;
     for (final node in nodes) {
       inline(node, const {});
     }
+    _inHeading = false;
     delta.insert('\n', attributes.isEmpty ? null : attributes);
   }
 
@@ -203,7 +206,7 @@ class _MarkdownWriter {
             for (final child in item.children ?? <md.Node>[]) {
               if (child is md.Element && ['ul', 'ol'].contains(child.tag)) {
                 flush();
-                writeBlocks([child], const {}, depth + 1);
+                writeBlocks([child], attributes, depth + 1);
               } else if (child is md.Element && child.tag == 'p') {
                 flush();
                 paragraph(child.children ?? [], style);

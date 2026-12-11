@@ -443,7 +443,14 @@ class EditableTextBlock extends StatelessWidget {
     }
 
     if (index == count) {
-      bottom = 0.0;
+      final next = block.next;
+      // Keep paragraph spacing inside the painted quote border at style changes.
+      bottom =
+          attrs[Attribute.blockQuote.key]?.value == true &&
+              next is Block &&
+              next.style.attributes[Attribute.blockQuote.key]?.value == true
+          ? defaultStyles.quote!.lineSpacing.bottom
+          : 0.0;
     }
 
     return VerticalSpacing(top, bottom);

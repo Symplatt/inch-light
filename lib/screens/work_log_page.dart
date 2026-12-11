@@ -230,6 +230,7 @@ class _WorkLogPageState extends State<WorkLogPage> with WidgetsBindingObserver {
       title: OutlinedButton(
         onPressed: _pickDate,
         style: OutlinedButton.styleFrom(
+                overlayColor: Colors.transparent,
           foregroundColor: AppColors.textDark,
           backgroundColor: AppColors.surface,
           side: const BorderSide(color: Color(0xFFE7E8EB)),

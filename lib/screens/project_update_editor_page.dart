@@ -939,8 +939,8 @@ class _ProjectUpdateEditorPageState extends State<ProjectUpdateEditorPage> {
                 ),
                 IconButton(
                   tooltip: '新增事项',
-                  padding: const EdgeInsets.only(right: 8),
-                  alignment: Alignment.centerRight,
+                  padding: EdgeInsets.zero,
+                  alignment: Alignment.center,
                   constraints: const BoxConstraints.tightFor(
                     width: 48,
                     height: 48,
@@ -972,7 +972,7 @@ class _ProjectUpdateEditorPageState extends State<ProjectUpdateEditorPage> {
           child: showEntries
               ? Padding(
                   key: const ValueKey('entries'),
-                  padding: const EdgeInsets.only(right: 8),
+                  padding: EdgeInsets.zero,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -1075,107 +1075,110 @@ class _ProjectUpdateEditorPageState extends State<ProjectUpdateEditorPage> {
         backgroundColor: Colors.white,
         appBar: AppBar(
           backgroundColor: Colors.white,
-          leading: BackButton(onPressed: _back),
-          actions: [
-            IconButton(
-              tooltip: '复制 Markdown',
-              onPressed: _copyMarkdown,
-              icon: const Icon(Icons.content_copy_outlined, size: 22),
-            ),
-            IconButton(
-              tooltip: allCollapsed ? '全部展开' : '全部收起',
-              onPressed: project.modules.isEmpty ? null : _toggleAllGroups,
-              icon: Icon(
-                allCollapsed ? Icons.unfold_more : Icons.unfold_less,
-                color: AppColors.textGrey,
+          automaticallyImplyLeading: false,
+          titleSpacing: 0,
+          title: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Row(
+                  children: [
+                    SizedBox.square(
+                      dimension: 48,
+                      child: BackButton(onPressed: _back),
+                    ),
+                    const Spacer(),
+                    SizedBox.square(
+                      dimension: 48,
+                      child: IconButton(
+                        tooltip: '复制 Markdown',
+                        onPressed: _copyMarkdown,
+                        icon: const Icon(Icons.content_copy_outlined, size: 24),
+                      ),
+                    ),
+                    SizedBox.square(
+                      dimension: 48,
+                      child: IconButton(
+                        tooltip: allCollapsed ? '全部展开' : '全部收起',
+                        onPressed: project.modules.isEmpty
+                            ? null
+                            : _toggleAllGroups,
+                        icon: Icon(
+                          allCollapsed ? Icons.unfold_more : Icons.unfold_less,
+                          size: 24,
+                          color: AppColors.textGrey,
+                        ),
+                      ),
+                    ),
+                    SizedBox.square(
+                      dimension: 48,
+                      child: IconButton(
+                        tooltip: '模块设置',
+                        onPressed: _manageModules,
+                        icon: const Icon(Icons.tune, size: 24),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            IconButton(
-              tooltip: '模块设置',
-              onPressed: _manageModules,
-              icon: const Icon(Icons.tune),
-            ),
-            const SizedBox(width: 8),
-          ],
+          ),
         ),
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 32),
               children: [
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: Listener(
-                          onPointerDown: (_) {
-                            setState(() => _allowTitleFocus = true);
-                            _titleFocus.canRequestFocus = true;
-                          },
-                          child: TextField(
-                            controller: _title,
-                            focusNode: _titleFocus,
-                            canRequestFocus: _allowTitleFocus,
-                            style: const TextStyle(
-                              fontSize: 28,
-                              height: 1.2,
-                              fontWeight: FontWeight.w400,
-                            ),
-                            maxLines: null,
-                            decoration: InputDecoration(
-                              hintText: update?.version ?? _defaultTitle,
-                              border: InputBorder.none,
-                              isDense: true,
-                              contentPadding: EdgeInsets.zero,
-                            ),
-                            onChanged: _changeTitle,
-                            onTapOutside: (_) => _stayBrowsing(),
-                          ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Listener(
+                    onPointerDown: (_) {
+                      setState(() => _allowTitleFocus = true);
+                      _titleFocus.canRequestFocus = true;
+                    },
+                    child: TextField(
+                      controller: _title,
+                      focusNode: _titleFocus,
+                      canRequestFocus: _allowTitleFocus,
+                      style: const TextStyle(
+                        fontSize: 28,
+                        height: 1.2,
+                        fontWeight: FontWeight.w400,
+                      ),
+                      maxLines: null,
+                      decoration: InputDecoration(
+                        hintText: update?.version ?? _defaultTitle,
+                        border: InputBorder.none,
+                        isDense: true,
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                      onChanged: _changeTitle,
+                      onTapOutside: (_) => _stayBrowsing(),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: DefaultTextStyle(
+                    style: const TextStyle(
+                      fontSize: 12,
+                      height: 1.2,
+                      color: AppColors.textGrey,
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Expanded(
+                          child: Text(toolDateText(update?.editedAt ?? _date)),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          // Match the small metadata glyphs to the title's visible
-                          // edges rather than their different font leading boxes.
-                          Transform.translate(
-                            offset: Offset(
-                              0,
-                              MediaQuery.textScalerOf(context).scale(0.7) -
-                                  1 +
-                                  1 / MediaQuery.devicePixelRatioOf(context),
-                            ),
-                            child: Text(
-                              toolDateText(update?.editedAt ?? _date),
-                              style: const TextStyle(
-                                fontSize: 12,
-                                height: 1.2,
-                                color: AppColors.textGrey,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Transform.translate(
-                            offset: Offset(
-                              0,
-                              3 - MediaQuery.textScalerOf(context).scale(4),
-                            ),
-                            child: Text(
-                              '$wordCount字',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                height: 1.2,
-                                color: AppColors.textGrey,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                        const SizedBox(width: 16),
+                        Text('$wordCount字'),
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -1186,35 +1189,52 @@ class _ProjectUpdateEditorPageState extends State<ProjectUpdateEditorPage> {
                               (op) => op['insert'] is Map,
                             ) ??
                             false)))
-                  Material(
-                    color: Colors.white,
-                    child: InkWell(
-                      onTap: () => _editLegacy(update),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: Text(
-                          update.content.trim().isEmpty
-                              ? '查看原有内容'
-                              : update.content,
-                          style: const TextStyle(fontSize: 14, height: 1.5),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Material(
+                      color: Colors.white,
+                      child: InkWell(
+                        onTap: () => _editLegacy(update),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Text(
+                            update.content.trim().isEmpty
+                                ? '查看原有内容'
+                                : update.content,
+                            style: const TextStyle(fontSize: 14, height: 1.5),
+                          ),
                         ),
                       ),
                     ),
                   ),
                 if (project.modules.isEmpty)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: () => _editModule(),
-                      icon: const Icon(Icons.add, size: 20),
-                      label: const Text('新增模块'),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: () => _editModule(),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          child: const Row(
+                            children: [
+                              Expanded(child: Text('新增模块')),
+                              SizedBox.square(
+                                dimension: 48,
+                                child: Icon(Icons.add, size: 24),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 for (final module in project.modules)
                   Container(
                     key: ValueKey(module.id),
                     margin: const EdgeInsets.only(bottom: 16),
-                    padding: const EdgeInsets.fromLTRB(16, 16, 8, 16),
+                    // The 1 px border completes the shared 16 px inner inset.
+                    padding: const EdgeInsets.all(15),
                     decoration: BoxDecoration(
                       color: AppColors.surface,
                       borderRadius: BorderRadius.circular(16),
@@ -1242,12 +1262,9 @@ class _ProjectUpdateEditorPageState extends State<ProjectUpdateEditorPage> {
                               : Column(
                                   children: [
                                     for (final child in module.children) ...[
-                                      const Padding(
-                                        padding: EdgeInsets.only(right: 8),
-                                        child: Divider(
-                                          height: 16,
-                                          color: AppColors.divider,
-                                        ),
+                                      const Divider(
+                                        height: 16,
+                                        color: AppColors.divider,
                                       ),
                                       _group(module, child, items),
                                     ],

@@ -720,6 +720,7 @@ class _TodoPageState extends State<TodoPage> {
                       if (task.type != TaskType.daily)
                         TextButton(
                           style: TextButton.styleFrom(
+                            overlayColor: Colors.transparent,
                             minimumSize: const Size(0, 40),
                             padding: const EdgeInsets.symmetric(horizontal: 8),
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -731,6 +732,7 @@ class _TodoPageState extends State<TodoPage> {
                         for (final position in [-1, 1])
                           TextButton(
                             style: TextButton.styleFrom(
+                              overlayColor: Colors.transparent,
                               minimumSize: const Size(0, 40),
                               padding: EdgeInsets.only(
                                 left: 8,
@@ -864,6 +866,7 @@ class _TodoPageState extends State<TodoPage> {
                         for (final offset in [0, 1, 2]) ...[
                           TextButton(
                             style: TextButton.styleFrom(
+                              overlayColor: Colors.transparent,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 4,
                               ),
@@ -887,6 +890,7 @@ class _TodoPageState extends State<TodoPage> {
                         const Spacer(),
                         TextButton(
                           style: TextButton.styleFrom(
+                            overlayColor: Colors.transparent,
                             foregroundColor: deadlineBlue
                                 ? const Color(0xFF5787B5)
                                 : AppColors.textGrey,
@@ -905,6 +909,7 @@ class _TodoPageState extends State<TodoPage> {
                     height: 50,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
+                        overlayColor: Colors.transparent,
                         backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
@@ -1017,6 +1022,7 @@ class _TodoPageState extends State<TodoPage> {
                         for (final target in [-1, 1])
                           TextButton(
                             style: TextButton.styleFrom(
+                              overlayColor: Colors.transparent,
                               minimumSize: const Size(0, 40),
                               padding: EdgeInsets.only(
                                 left: 8,
@@ -1195,6 +1201,7 @@ class _TodoPageState extends State<TodoPage> {
                         for (final offset in [0, 1, 2])
                           TextButton.icon(
                             style: TextButton.styleFrom(
+                              overlayColor: Colors.transparent,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 4,
                               ),
@@ -1210,6 +1217,7 @@ class _TodoPageState extends State<TodoPage> {
                         const Spacer(),
                         TextButton(
                           style: TextButton.styleFrom(
+                            overlayColor: Colors.transparent,
                             foregroundColor: deadlineBlue
                                 ? const Color(0xFF5787B5)
                                 : AppColors.textGrey,
@@ -1228,6 +1236,7 @@ class _TodoPageState extends State<TodoPage> {
                     height: 50,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
+                        overlayColor: Colors.transparent,
                         backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(

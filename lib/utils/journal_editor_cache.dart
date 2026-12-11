@@ -9,10 +9,7 @@ class JournalEditorCache {
   quill.Document? _document;
   int? _revision;
   List<dynamic>? _data;
-  List<dynamic>? _snapshotData;
-  String? _title;
-  bool? _titleBold;
-  List<String>? _tags;
+  JournalEditorSnapshot? _captured;
   String? _snapshot;
 
   List<dynamic> documentData(quill.Document document) {
@@ -24,29 +21,95 @@ class JournalEditorCache {
     return _data!;
   }
 
-  String snapshot({
+  JournalEditorSnapshot capture({
     required quill.Document document,
     required String title,
     required bool titleBold,
     required List<String> tags,
   }) {
     final data = documentData(document);
-    if (_snapshot != null &&
-        identical(data, _snapshotData) &&
-        title == _title &&
-        titleBold == _titleBold &&
-        listEquals(tags, _tags)) {
-      return _snapshot!;
+    final previous = _captured;
+    if (previous != null &&
+        title == previous.title &&
+        titleBold == previous.titleBold &&
+        listEquals(tags, previous.tags) &&
+        (identical(data, previous.document) ||
+            _sameJson(data, previous.document))) {
+      return previous;
     }
-    _snapshotData = data;
-    _title = title;
-    _titleBold = titleBold;
-    _tags = List<String>.from(tags);
-    return _snapshot = jsonEncode({
-      'title': title,
-      'document': data,
-      'tags': tags,
-      'titleBold': titleBold,
+    _snapshot = null;
+    return _captured = JournalEditorSnapshot(
+      title: title,
+      document: data,
+      tags: List<String>.unmodifiable(tags),
+      titleBold: titleBold,
+    );
+  }
+
+  // Retain the serialized API for export and existing callers. Interactive
+  // history holds immutable snapshots without encoding every keystroke.
+  String snapshot({
+    required quill.Document document,
+    required String title,
+    required bool titleBold,
+    required List<String> tags,
+  }) {
+    final value = capture(
+      document: document,
+      title: title,
+      titleBold: titleBold,
+      tags: tags,
+    );
+    return _snapshot ??= jsonEncode({
+      'title': value.title,
+      'document': value.document,
+      'tags': value.tags,
+      'titleBold': value.titleBold,
     });
   }
+}
+
+class JournalEditorSnapshot {
+  const JournalEditorSnapshot({
+    required this.title,
+    required this.document,
+    required this.tags,
+    required this.titleBold,
+  });
+  final String title;
+  final List<dynamic> document;
+  final List<String> tags;
+  final bool titleBold;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is JournalEditorSnapshot &&
+          title == other.title &&
+          titleBold == other.titleBold &&
+          listEquals(tags, other.tags) &&
+          _sameJson(document, other.document);
+
+  @override
+  int get hashCode => Object.hash(title, titleBold, Object.hashAll(tags));
+}
+
+// Delta JSON can contain nested embed/attribute maps; shallow Map equality
+// would create spurious undo steps after document restoration or no-op formats.
+bool _sameJson(Object? a, Object? b) {
+  if (identical(a, b)) return true;
+  if (a is List && b is List) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!_sameJson(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  if (a is Map && b is Map) {
+    if (a.length != b.length) return false;
+    return a.keys.every(
+      (key) => b.containsKey(key) && _sameJson(a[key], b[key]),
+    );
+  }
+  return a == b;
 }

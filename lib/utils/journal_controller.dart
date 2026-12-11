@@ -136,6 +136,45 @@ class JournalController extends quill.QuillController {
     }
   }
 
+  /// Quill splits a quote into blocks when list styles change. Treat adjacent
+  /// quoted paragraphs as one quote, independent of those internal blocks.
+  void toggleQuote() {
+    final line = document.queryChild(selection.start).node;
+    if (!selection.isCollapsed ||
+        line is! quill.Line ||
+        line.toDelta().last.attributes?['blockquote'] != true) {
+      final active =
+          getSelectionStyle().attributes['blockquote']?.value == true;
+      formatSelection(
+        quill.Attribute.clone(quill.Attribute.blockQuote, active ? null : true),
+      );
+      return;
+    }
+    var start = line.documentOffset;
+    var end = start + line.length;
+    while (start > 0) {
+      final previous = document.queryChild(start - 1).node;
+      if (previous is! quill.Line ||
+          previous.toDelta().last.attributes?['blockquote'] != true) {
+        break;
+      }
+      start = previous.documentOffset;
+    }
+    while (end < document.length) {
+      final next = document.queryChild(end).node;
+      if (next is! quill.Line ||
+          next.toDelta().last.attributes?['blockquote'] != true) {
+        break;
+      }
+      end += next.length;
+    }
+    final cleared = quill.Attribute.clone(quill.Attribute.blockQuote, null);
+    // Clearing the entire block must also clear the caret's pending style,
+    // otherwise a quote enabled at this caret can survive in the toolbar.
+    toggledStyle = toggledStyle.put(cleared);
+    formatText(start, end - start, cleared);
+  }
+
   void formatList(quill.Attribute attribute) {
     final line = document.queryChild(selection.start).node;
     final current = line?.style.attributes[quill.Attribute.list.key]?.value;
@@ -534,6 +573,44 @@ class JournalController extends quill.QuillController {
     quill.Attribute? attribute, {
     bool shouldNotifyListeners = true,
   }) {
+    // Enforce heading/code exclusion for toolbar and Markdown shortcuts alike.
+    if (attribute?.key == 'code' && attribute?.value != null) {
+      var offset = index;
+      final end = index + len;
+      do {
+        final line = document.queryChild(offset).node;
+        if (line is! quill.Line) break;
+        final next = line.documentOffset + line.length;
+        if (line.style.attributes['header'] == null) {
+          super.formatText(
+            offset,
+            len == 0 ? 0 : (next < end ? next : end) - offset,
+            attribute,
+            // ignore: experimental_member_use
+            shouldNotifyListeners: false,
+          );
+        }
+        offset = next;
+      } while (offset < end);
+      if (shouldNotifyListeners) notifyListeners();
+      return;
+    }
+    if (attribute?.key == 'header' && attribute?.value != null) {
+      final first = document.queryChild(index).node;
+      final last = document.queryChild(len == 0 ? index : index + len - 1).node;
+      if (first is quill.Line && last is quill.Line) {
+        super.formatText(
+          first.documentOffset,
+          last.documentOffset + last.length - first.documentOffset,
+          quill.Attribute.clone(quill.Attribute.inlineCode, null),
+          // ignore: experimental_member_use
+          shouldNotifyListeners: false,
+        );
+        toggledStyle = toggledStyle.put(
+          quill.Attribute.clone(quill.Attribute.inlineCode, null),
+        );
+      }
+    }
     if (attribute != null &&
         (attribute.key == 'list' || attribute.key == 'blockquote') &&
         _formatMixedBlocks(index, len, attribute)) {
