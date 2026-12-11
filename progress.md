@@ -1,7 +1,7 @@
 # 3.27.1 正式发布
 
 - 用户授权后续工作，CHANGELOG与Release说明同步。ARM64正式包构建及版本、签名、完整性核验通过。正式版不重复安装；手机为同版本调试包。
-- 正在提交、推送并上传Release资产。
+- 功能提交ac01325与v3.27.1标签已推送；GitHub Release已公开，ARM64资产26803082字节，远端digest与本地正式包SHA-256一致。发布地址：https://github.com/Symplatt/inch-light/releases/tag/v3.27.1 。
 
 # 3.27.1+179 调试版覆盖安装完成（2026-12-11）
 
