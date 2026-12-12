@@ -615,6 +615,7 @@ class _TextLineState extends State<TextLine> {
   InlineSpan _scriptSpan(
     String text,
     bool superScript,
+    bool isBold,
     TextStyle style,
     DefaultStyles defaultStyles,
   ) {
@@ -623,11 +624,12 @@ class _TextLineState extends State<TextLine> {
     final lineStyle = style.fontSize == null || style.fontWeight == null
         ? _getLineStyle(defaultStyles)
         : null;
-    final fontWeight = FontWeight.lerp(
-      style.fontWeight ?? lineStyle?.fontWeight ?? FontWeight.normal,
-      FontWeight.w900,
-      0.25,
-    );
+    final baseWeight =
+        style.fontWeight ?? lineStyle?.fontWeight ?? FontWeight.normal;
+    // Preserve the configured emphasis weight on explicitly bold text.
+    final fontWeight = isBold
+        ? baseWeight
+        : FontWeight.lerp(baseWeight, FontWeight.w900, 0.25);
     final fontSize = style.fontSize ?? lineStyle?.fontSize ?? 16;
     final y = (superScript ? -0.4 : 0.14) * fontSize;
     final charStyle = style.copyWith(
@@ -680,6 +682,7 @@ class _TextLineState extends State<TextLine> {
           return _scriptSpan(
             textNode.value,
             attr == Attribute.superscript,
+            nodeStyle.attributes[Attribute.bold.key]?.value == true,
             style,
             defaultStyles,
           );

@@ -154,8 +154,20 @@ class _ProjectUpdatesPageState extends State<ProjectUpdatesPage> {
                     dense: true,
                     minTileHeight: 48,
                     minVerticalPadding: 0,
-                    title: Text(
-                      project.name,
+                    title: Text.rich(
+                      TextSpan(
+                        text: project.name,
+                        children: [
+                          if (project.updates.any(
+                            (update) => !update.completed,
+                          ))
+                            const TextSpan(
+                              text: '\u00A0·',
+                              style: TextStyle(color: AppColors.textGrey),
+                              semanticsLabel: '，有未完成更新',
+                            ),
+                        ],
+                      ),
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w400,

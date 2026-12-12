@@ -144,7 +144,7 @@ class _CyclePageState extends State<CyclePage> {
   }) => SwipeDeleteCard(
     key: ValueKey(id),
     id: id,
-    bottomMargin: 8,
+    bottomMargin: 9,
     direction: DismissDirection.endToStart,
     onDeleted: onDelete,
     child: Card(

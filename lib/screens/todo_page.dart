@@ -32,7 +32,7 @@ class _TodoPageState extends State<TodoPage> {
 
   Future<void> _completeTask(TaskItem task, AppProvider provider) async {
     if (_completing.contains(task.id)) return;
-    if (task.isCompleted) {
+    if (task.type == TaskType.daily || task.isCompleted) {
       provider.toggleTaskCompletion(task);
       return;
     }
@@ -90,7 +90,6 @@ class _TodoPageState extends State<TodoPage> {
       builder: (context, provider, child) {
         final groups = provider.todoTaskGroups;
         final collections = groups.orderCollections(provider.collections);
-        // 获取排序后、并按完成状态过滤的日常打卡
         final dailyTasks = provider.getDailyTasks(isCompleted: _showCompleted);
         final looseTasks = groups.tasksIn(null, isCompleted: _showCompleted);
 
@@ -179,24 +178,9 @@ class _TodoPageState extends State<TodoPage> {
             children: [
               // --- 1. 日常打卡区域 ---
               if (dailyTasks.isNotEmpty) ...[
-                _buildSectionHeader(
-                  '日常打卡',
-                  // 点击右侧按钮，清空当前视图下的所有日常打卡
-                  onClear: () =>
-                      provider.clearDailyTasks(isCompleted: _showCompleted),
-                ),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: dailyTasks
-                        .map(
-                          (task) => Padding(
-                            padding: const EdgeInsets.only(right: 12),
-                            child: _buildDailyCard(context, task, provider),
-                          ),
-                        )
-                        .toList(),
-                  ),
+                _buildSectionHeader('日常打卡'),
+                ...dailyTasks.map(
+                  (task) => _buildTaskItem(context, task, provider),
                 ),
                 const SizedBox(height: 20),
               ],
@@ -223,31 +207,16 @@ class _TodoPageState extends State<TodoPage> {
     );
   }
 
-  Widget _buildSectionHeader(String title, {VoidCallback? onClear}) {
+  Widget _buildSectionHeader(String title) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12, left: 4, right: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w400,
-              color: AppColors.textDark,
-            ),
-          ),
-          if (onClear != null)
-            IconButton(
-              icon: const Icon(
-                Icons.delete_sweep,
-                color: AppColors.textGrey,
-                size: 20,
-              ),
-              onPressed: onClear,
-              tooltip: '清空此项',
-            ),
-        ],
+      child: Text(
+        title,
+        style: const TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w400,
+          color: AppColors.textDark,
+        ),
       ),
     );
   }
@@ -383,70 +352,6 @@ class _TodoPageState extends State<TodoPage> {
                 ),
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDailyCard(
-    BuildContext context,
-    TaskItem task,
-    AppProvider provider,
-  ) {
-    // 需求1：上下滑动删除 (vertical)
-    return Dismissible(
-      key: Key(task.id),
-      direction: DismissDirection.vertical,
-      onDismissed: (_) => provider.removeTask(task),
-      background: Container(color: Colors.transparent),
-      child: GestureDetector(
-        onLongPress: () => _showEditTaskDialog(context, task),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          width: 100,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: task.isCompleted
-                ? AppColors.success.withValues(alpha: 0.1)
-                : AppColors.surface,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.divider),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              IconButton(
-                tooltip: task.isCompleted ? '标为未完成' : '完成事项',
-                onPressed: () => provider.toggleTaskCompletion(task),
-                icon: Icon(
-                  task.isCompleted ? Icons.check_circle : Icons.circle_outlined,
-                  color: task.isCompleted
-                      ? AppColors.success
-                      : AppColors.textGrey,
-                  size: 28,
-                ),
-              ),
-              SizedBox(
-                height: 32,
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: Text(
-                    task.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w400,
-                      color: task.isCompleted
-                          ? AppColors.success
-                          : AppColors.textDark,
-                    ),
-                  ),
-                ),
-              ),
-            ],
           ),
         ),
       ),

@@ -6,6 +6,8 @@ import '../constants/journal_colors.dart';
 import '../models/journal_table.dart';
 import 'journal_table.dart';
 
+const _journalEmphasisWeight = FontWeight.w600;
+
 quill.DefaultTextBlockStyle journalBlock(double size) =>
     quill.DefaultTextBlockStyle(
       TextStyle(
@@ -41,7 +43,7 @@ quill.DefaultStyles journalStyles({
   quill.DefaultTextBlockStyle heading(double size, double top) {
     final base = block(size * fontSize / 18);
     return base.copyWith(
-      style: base.style.copyWith(fontWeight: FontWeight.w600),
+      style: base.style.copyWith(fontWeight: _journalEmphasisWeight),
       verticalSpacing: quill.VerticalSpacing(top, paragraphSpacing),
     );
   }
@@ -49,6 +51,7 @@ quill.DefaultStyles journalStyles({
   final body = block(bodyFontSize ?? fontSize);
   return quill.DefaultStyles(
     paragraph: body,
+    bold: const TextStyle(fontWeight: _journalEmphasisWeight),
     placeHolder: bodyFontSize == null
         ? null
         : body.copyWith(
@@ -126,7 +129,7 @@ InlineSpan journalSpan(
   }
   final line = node is quill.Line ? node : node.parent;
   if (line?.style.attributes['header'] != null) {
-    style = style?.copyWith(fontWeight: FontWeight.w600);
+    style = style?.copyWith(fontWeight: _journalEmphasisWeight);
   } else if (node.style.attributes['bold']?.value == false) {
     style = style?.copyWith(fontWeight: FontWeight.w400);
   }

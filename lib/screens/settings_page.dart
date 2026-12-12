@@ -18,8 +18,8 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  static const _version = '3.27.1';
-  static const _buildNumber = 179;
+  static const _version = '3.27.2';
+  static const _buildNumber = 180;
   bool _busy = false;
   static final _infoButtonStyle = TextButton.styleFrom(
     overlayColor: Colors.transparent,

@@ -60,7 +60,7 @@ mixin _TaskCalendarState on _ProviderState {
   List<TaskCollection> get orderedCollections =>
       todoTaskGroups.orderCollections(_collections);
 
-  // 获取特定状态的日常打卡（用于批量删除）
+  // 按待办页面显示的完成状态筛选日常打卡。
   List<TaskItem> getDailyTasks({required bool isCompleted}) {
     return _dailyTasks.where((t) => t.isCompleted == isCompleted).toList();
   }

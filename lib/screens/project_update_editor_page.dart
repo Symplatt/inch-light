@@ -33,6 +33,7 @@ class ProjectUpdateEditorPage extends StatefulWidget {
 
 class _ProjectUpdateEditorPageState extends State<ProjectUpdateEditorPage> {
   static const _defaultTitle = '版本更新';
+  static const _pageGutter = 24.0;
   late final _title = TextEditingController(text: widget.update?.version ?? '');
   final _titleFocus = FocusNode(canRequestFocus: false);
   late final _id = widget.update?.id ?? const Uuid().v4();
@@ -290,7 +291,7 @@ class _ProjectUpdateEditorPageState extends State<ProjectUpdateEditorPage> {
           backgroundColor: Colors.white,
           surfaceTintColor: Colors.transparent,
           insetPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
+            horizontal: _pageGutter,
             vertical: 24,
           ),
           shape: RoundedRectangleBorder(
@@ -1081,7 +1082,7 @@ class _ProjectUpdateEditorPageState extends State<ProjectUpdateEditorPage> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 720),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
+                padding: const EdgeInsets.symmetric(horizontal: _pageGutter),
                 child: Row(
                   children: [
                     SizedBox.square(
@@ -1129,56 +1130,55 @@ class _ProjectUpdateEditorPageState extends State<ProjectUpdateEditorPage> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(8, 8, 8, 32),
+              padding: const EdgeInsets.fromLTRB(
+                _pageGutter,
+                8,
+                _pageGutter,
+                32,
+              ),
               children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Listener(
-                    onPointerDown: (_) {
-                      setState(() => _allowTitleFocus = true);
-                      _titleFocus.canRequestFocus = true;
-                    },
-                    child: TextField(
-                      controller: _title,
-                      focusNode: _titleFocus,
-                      canRequestFocus: _allowTitleFocus,
-                      style: const TextStyle(
-                        fontSize: 28,
-                        height: 1.2,
-                        fontWeight: FontWeight.w400,
-                      ),
-                      maxLines: null,
-                      decoration: InputDecoration(
-                        hintText: update?.version ?? _defaultTitle,
-                        border: InputBorder.none,
-                        isDense: true,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                      onChanged: _changeTitle,
-                      onTapOutside: (_) => _stayBrowsing(),
+                Listener(
+                  onPointerDown: (_) {
+                    setState(() => _allowTitleFocus = true);
+                    _titleFocus.canRequestFocus = true;
+                  },
+                  child: TextField(
+                    controller: _title,
+                    focusNode: _titleFocus,
+                    canRequestFocus: _allowTitleFocus,
+                    style: const TextStyle(
+                      fontSize: 28,
+                      height: 1.2,
+                      fontWeight: FontWeight.w400,
                     ),
+                    maxLines: null,
+                    decoration: InputDecoration(
+                      hintText: update?.version ?? _defaultTitle,
+                      border: InputBorder.none,
+                      isDense: true,
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                    onChanged: _changeTitle,
+                    onTapOutside: (_) => _stayBrowsing(),
                   ),
                 ),
                 const SizedBox(height: 8),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: DefaultTextStyle(
-                    style: const TextStyle(
-                      fontSize: 12,
-                      height: 1.2,
-                      color: AppColors.textGrey,
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Expanded(
-                          child: Text(toolDateText(update?.editedAt ?? _date)),
-                        ),
-                        const SizedBox(width: 16),
-                        Text('$wordCount字'),
-                      ],
-                    ),
+                DefaultTextStyle(
+                  style: const TextStyle(
+                    fontSize: 12,
+                    height: 1.2,
+                    color: AppColors.textGrey,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Expanded(
+                        child: Text(toolDateText(update?.editedAt ?? _date)),
+                      ),
+                      const SizedBox(width: 16),
+                      Text('$wordCount字'),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -1189,42 +1189,36 @@ class _ProjectUpdateEditorPageState extends State<ProjectUpdateEditorPage> {
                               (op) => op['insert'] is Map,
                             ) ??
                             false)))
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Material(
-                      color: Colors.white,
-                      child: InkWell(
-                        onTap: () => _editLegacy(update),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          child: Text(
-                            update.content.trim().isEmpty
-                                ? '查看原有内容'
-                                : update.content,
-                            style: const TextStyle(fontSize: 14, height: 1.5),
-                          ),
+                  Material(
+                    color: Colors.white,
+                    child: InkWell(
+                      onTap: () => _editLegacy(update),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Text(
+                          update.content.trim().isEmpty
+                              ? '查看原有内容'
+                              : update.content,
+                          style: const TextStyle(fontSize: 14, height: 1.5),
                         ),
                       ),
                     ),
                   ),
                 if (project.modules.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: () => _editModule(),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 48),
-                          child: const Row(
-                            children: [
-                              Expanded(child: Text('新增模块')),
-                              SizedBox.square(
-                                dimension: 48,
-                                child: Icon(Icons.add, size: 24),
-                              ),
-                            ],
-                          ),
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () => _editModule(),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: const Row(
+                          children: [
+                            Expanded(child: Text('新增模块')),
+                            SizedBox.square(
+                              dimension: 48,
+                              child: Icon(Icons.add, size: 24),
+                            ),
+                          ],
                         ),
                       ),
                     ),
