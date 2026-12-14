@@ -18,8 +18,8 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  static const _version = '3.27.4';
-  static const _buildNumber = 182;
+  static const _version = '3.27.5';
+  static const _buildNumber = 183;
   static const _orderCircleSize = 14.0;
   static const _orderLabelStyle = TextStyle(
     fontSize: 16,
@@ -29,6 +29,10 @@ class _SettingsPageState extends State<SettingsPage> {
   final _pendingOrder = <TodoSection>[];
 
   void _rankSection(AppProvider provider, TodoSection section) {
+    if (_pendingOrder.length == 2 && _pendingOrder.last == section) {
+      setState(() => _pendingOrder.removeAt(0));
+      return;
+    }
     if (_pendingOrder.contains(section)) return;
     setState(() {
       _pendingOrder.add(section);
