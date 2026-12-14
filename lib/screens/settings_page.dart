@@ -18,8 +18,13 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  static const _version = '3.27.3';
-  static const _buildNumber = 181;
+  static const _version = '3.27.4';
+  static const _buildNumber = 182;
+  static const _orderCircleSize = 14.0;
+  static const _orderLabelStyle = TextStyle(
+    fontSize: 16,
+    fontWeight: FontWeight.w400,
+  );
   bool _busy = false;
   final _pendingOrder = <TodoSection>[];
 
@@ -40,7 +45,6 @@ class _SettingsPageState extends State<SettingsPage> {
         : _pendingOrder;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final compact = constraints.maxWidth < 288;
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: ConstrainedBox(
@@ -58,8 +62,8 @@ class _SettingsPageState extends State<SettingsPage> {
                       child: Row(
                         children: [
                           Container(
-                            width: 20,
-                            height: 20,
+                            width: _orderCircleSize,
+                            height: _orderCircleSize,
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
@@ -79,17 +83,14 @@ class _SettingsPageState extends State<SettingsPage> {
                                     textScaler: TextScaler.noScaling,
                                     style: const TextStyle(
                                       color: Colors.white,
-                                      fontSize: 13,
+                                      fontSize: 10,
                                       height: 1,
                                     ),
                                   )
                                 : null,
                           ),
-                          SizedBox(width: compact ? 4 : 6),
-                          Text(
-                            section.label,
-                            style: TextStyle(fontSize: compact ? 14 : 16),
-                          ),
+                          const SizedBox(width: 8),
+                          Text(section.label, style: _orderLabelStyle),
                         ],
                       ),
                     ),
@@ -248,8 +249,8 @@ class _SettingsPageState extends State<SettingsPage> {
           children: [
             Container(
               key: circleKey,
-              width: 14,
-              height: 14,
+              width: _orderCircleSize,
+              height: _orderCircleSize,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
@@ -271,10 +272,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   : null,
             ),
             const SizedBox(width: 8),
-            Text(
-              label,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w400),
-            ),
+            Text(label, style: _orderLabelStyle),
           ],
         ),
       ),
