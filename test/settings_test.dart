@@ -39,7 +39,14 @@ void main() {
     await tester.drag(find.byType(ListView).last, const Offset(0, 500));
     await tester.pumpAndSettle();
     for (final looseFirst in [false, true]) {
-      await tester.tap(find.text(looseFirst ? '零散事项在上' : '事项合集在上'));
+      for (final label in [
+        '日常打卡',
+        looseFirst ? '零散事项' : '事项合集',
+        looseFirst ? '事项合集' : '零散事项',
+      ]) {
+        await tester.tap(find.text(label));
+        await tester.pump();
+      }
       await tester.pumpAndSettle();
       await tester.runAsync(() async {
         await Future<void>.delayed(const Duration(milliseconds: 50));

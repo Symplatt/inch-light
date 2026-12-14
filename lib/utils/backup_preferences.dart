@@ -6,6 +6,7 @@ const _boolKeys = {
   'auto_open_last_tool',
 };
 const _listKeys = {
+  'todo_order',
   'hidden_todo_collections',
   'journal_operation_chain',
   'project_journal_operation_chain',
@@ -49,6 +50,11 @@ Future<void> restoreBackupPreferences(
   SharedPreferences prefs,
   Map<String, dynamic> values,
 ) async {
+  // An older backup carries only the relative order of loose tasks and collections.
+  if (values.containsKey('loose_tasks_first') &&
+      !values.containsKey('todo_order')) {
+    await prefs.remove('todo_order');
+  }
   for (final entry in values.entries) {
     final value = entry.value;
     final saved = value is bool

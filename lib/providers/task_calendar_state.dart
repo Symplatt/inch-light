@@ -1,5 +1,14 @@
 part of 'app_provider.dart';
 
+enum TodoSection {
+  daily('日常打卡'),
+  collections('事项合集'),
+  loose('零散事项');
+
+  const TodoSection(this.label);
+  final String label;
+}
+
 mixin _TaskCalendarState on _ProviderState {
   final List<TaskItem> _dailyTasks = [];
   final List<TaskItem> _normalTasks = [];
@@ -23,7 +32,11 @@ mixin _TaskCalendarState on _ProviderState {
 
   Set<String> _seenCalendarAlerts = {};
 
-  bool _looseTasksFirst = true;
+  List<TodoSection> _todoOrder = const [
+    TodoSection.daily,
+    TodoSection.loose,
+    TodoSection.collections,
+  ];
   bool _countdownsFirst = true;
 
   List<CalendarCountdown> get countdowns => List.unmodifiable(_countdowns);
@@ -39,15 +52,30 @@ mixin _TaskCalendarState on _ProviderState {
     await prefs.setBool('countdowns_first', value);
   }
 
-  bool get looseTasksFirst => _looseTasksFirst;
+  bool _hasTodoOrder = false;
+  bool get hasTodoOrder => _hasTodoOrder;
+  List<TodoSection> get todoOrder => _todoOrder;
+  bool get looseTasksFirst =>
+      _todoOrder.indexOf(TodoSection.loose) <
+      _todoOrder.indexOf(TodoSection.collections);
 
-  Future<void> setLooseTasksFirst(bool value) async {
+  Future<void> setTodoOrder(List<TodoSection> order) async {
     await ready;
-    if (_disposed || _looseTasksFirst == value) return;
-    _looseTasksFirst = value;
+    if (_disposed ||
+        order.length != TodoSection.values.length ||
+        order.toSet().length != order.length ||
+        (_hasTodoOrder && listEquals(order, _todoOrder))) {
+      return;
+    }
+    _hasTodoOrder = true;
+    _todoOrder = List.unmodifiable(order);
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('loose_tasks_first', value);
+    await prefs.setStringList(
+      'todo_order',
+      order.map((item) => item.name).toList(),
+    );
+    await prefs.setBool('loose_tasks_first', looseTasksFirst);
   }
 
   List<TaskItem> get dailyTasks => _dailyTasks;

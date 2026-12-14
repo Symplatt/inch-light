@@ -124,7 +124,16 @@ class AppProvider extends _ProviderState
   void _loadPreferences(SharedPreferences prefs) {
     _hiddenTodoCollections =
         (prefs.getStringList('hidden_todo_collections') ?? []).toSet();
-    _looseTasksFirst = prefs.getBool('loose_tasks_first') ?? true;
+    final order = prefs.getStringList('todo_order');
+    _hasTodoOrder =
+        order != null &&
+        order.length == TodoSection.values.length &&
+        TodoSection.values.every((item) => order.contains(item.name));
+    _todoOrder = _hasTodoOrder
+        ? List.unmodifiable(order!.map(TodoSection.values.byName))
+        : (prefs.getBool('loose_tasks_first') ?? true)
+        ? const [TodoSection.daily, TodoSection.loose, TodoSection.collections]
+        : const [TodoSection.daily, TodoSection.collections, TodoSection.loose];
     _countdownsFirst = prefs.getBool('countdowns_first') ?? true;
     _autoOpenLastTool = prefs.getBool('auto_open_last_tool') ?? false;
     _lastTool = prefs.getString('last_tool');

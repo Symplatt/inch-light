@@ -524,15 +524,18 @@ void main() {
     final todoSecond = t.getTopLeft(
       find.byKey(const ValueKey('todo-order-loose')),
     );
-    expect(todoFirst.dx, todoSecond.dx);
-    expect(todoSecond.dy - todoFirst.dy, 44);
+    final daily = t.getTopLeft(find.byKey(const ValueKey('todo-order-daily')));
+    expect(daily.dy, todoFirst.dy);
+    expect(todoFirst.dy, todoSecond.dy);
+    expect(daily.dx, lessThan(todoFirst.dx));
+    expect(todoFirst.dx, lessThan(todoSecond.dx));
     final calendarFirst = t.getTopLeft(
       find.byKey(const ValueKey('calendar-order-countdowns')),
     );
     final calendarSecond = t.getTopLeft(
       find.byKey(const ValueKey('calendar-order-cycles')),
     );
-    expect(calendarFirst.dx, todoFirst.dx);
+    expect(calendarFirst.dx, daily.dx);
     expect(calendarSecond.dy - calendarFirst.dy, 44);
     await t.ensureVisible(find.text('记录排序'));
     await t.pumpAndSettle();

@@ -30,9 +30,17 @@ class _TodoPageState extends State<TodoPage> {
   final Set<String> _completing = {};
   final Set<String> _completingCollections = {};
 
+  TaskItem? _fadingDaily;
+
   Future<void> _completeTask(TaskItem task, AppProvider provider) async {
     if (_completing.contains(task.id)) return;
     if (task.type == TaskType.daily || task.isCompleted) {
+      // Save immediately and keep only the last checked row for the exit animation.
+      if (task.type == TaskType.daily &&
+          !task.isCompleted &&
+          provider.getDailyTasks(isCompleted: false).length == 1) {
+        _fadingDaily = task;
+      }
       provider.toggleTaskCompletion(task);
       return;
     }
@@ -91,11 +99,51 @@ class _TodoPageState extends State<TodoPage> {
         final groups = provider.todoTaskGroups;
         final collections = groups.orderCollections(provider.collections);
         final dailyTasks = provider.getDailyTasks(isCompleted: _showCompleted);
+        final fading = _fadingDaily;
         final looseTasks = groups.tasksIn(null, isCompleted: _showCompleted);
 
+        final dailySection = <Widget>[
+          if (dailyTasks.isNotEmpty) ...[
+            _buildSectionHeader('日常打卡'),
+            ...dailyTasks.map(
+              (task) => _buildTaskItem(context, task, provider),
+            ),
+            const SizedBox(height: 20),
+          ] else if (fading != null)
+            TweenAnimationBuilder<double>(
+              key: ValueKey('daily-exit-${fading.id}'),
+              tween: Tween(begin: 1, end: 0),
+              duration: _collectionCompletionDuration,
+              curve: Curves.easeInOut,
+              onEnd: () => setState(() => _fadingDaily = null),
+              builder: (_, value, child) => ClipRect(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  heightFactor: const Interval(0, 0.55).transform(value),
+                  child: Opacity(
+                    opacity: const Interval(0.45, 1).transform(value),
+                    child: child,
+                  ),
+                ),
+              ),
+              child: IgnorePointer(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildSectionHeader('日常打卡'),
+                    _buildTaskItem(context, fading, provider),
+                    const SizedBox(height: 20),
+                  ],
+                ),
+              ),
+            ),
+        ];
         final looseSection = <Widget>[
           _buildSectionHeader('零散事项'),
-          if (looseTasks.isEmpty && collections.isEmpty && dailyTasks.isEmpty)
+          if (looseTasks.isEmpty &&
+              collections.isEmpty &&
+              dailyTasks.isEmpty &&
+              fading == null)
             _buildEmptyState(),
           ...looseTasks.map((task) => _buildTaskItem(context, task, provider)),
 
@@ -167,6 +215,7 @@ class _TodoPageState extends State<TodoPage> {
                 tooltip: _showCompleted ? '查看待办' : '查看已完成',
                 onPressed: () {
                   setState(() {
+                    _fadingDaily = null;
                     _showCompleted = !_showCompleted;
                   });
                 },
@@ -176,23 +225,12 @@ class _TodoPageState extends State<TodoPage> {
           body: ListView(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             children: [
-              // --- 1. 日常打卡区域 ---
-              if (dailyTasks.isNotEmpty) ...[
-                _buildSectionHeader('日常打卡'),
-                ...dailyTasks.map(
-                  (task) => _buildTaskItem(context, task, provider),
-                ),
-                const SizedBox(height: 20),
-              ],
-
-              if (provider.looseTasksFirst) ...[
-                ...looseSection,
-                ...collectionSection,
-              ] else ...[
-                ...collectionSection,
-                ...looseSection,
-              ],
-
+              for (final section in provider.todoOrder)
+                ...switch (section) {
+                  TodoSection.daily => dailySection,
+                  TodoSection.loose => looseSection,
+                  TodoSection.collections => collectionSection,
+                },
               const SizedBox(height: 80),
             ],
           ),

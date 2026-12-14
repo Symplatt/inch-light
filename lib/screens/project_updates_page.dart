@@ -442,10 +442,13 @@ class _ProjectUpdatesPageState extends State<ProjectUpdatesPage> {
                                           child: update.completed
                                               ? Semantics(
                                                   label: '已完成',
-                                                  child: const CustomPaint(
-                                                    size: Size.square(20),
-                                                    painter:
-                                                        _CompletedCheckPainter(),
+                                                  child: Transform.translate(
+                                                    offset: const Offset(0, -2),
+                                                    child: const CustomPaint(
+                                                      size: Size.square(20),
+                                                      painter:
+                                                          _CompletedCheckPainter(),
+                                                    ),
                                                   ),
                                                 )
                                               : null,

@@ -18,9 +18,90 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  static const _version = '3.27.2';
-  static const _buildNumber = 180;
+  static const _version = '3.27.3';
+  static const _buildNumber = 181;
   bool _busy = false;
+  final _pendingOrder = <TodoSection>[];
+
+  void _rankSection(AppProvider provider, TodoSection section) {
+    if (_pendingOrder.contains(section)) return;
+    setState(() {
+      _pendingOrder.add(section);
+      if (_pendingOrder.length == TodoSection.values.length) {
+        provider.setTodoOrder(List.of(_pendingOrder));
+        _pendingOrder.clear();
+      }
+    });
+  }
+
+  Widget _todoOrderOptions(AppProvider provider) {
+    final order = _pendingOrder.isEmpty && provider.hasTodoOrder
+        ? provider.todoOrder
+        : _pendingOrder;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 288;
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: constraints.maxWidth),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              spacing: 6,
+              children: [
+                for (final section in TodoSection.values)
+                  InkWell(
+                    key: ValueKey('todo-order-${section.name}'),
+                    onTap: () => _rankSection(provider, section),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 20,
+                            height: 20,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: order.contains(section)
+                                  ? Colors.black
+                                  : null,
+                              border: Border.all(
+                                color: order.contains(section)
+                                    ? Colors.black
+                                    : AppColors.textGrey,
+                                width: 1.2,
+                              ),
+                            ),
+                            child: order.contains(section)
+                                ? Text(
+                                    '${order.indexOf(section) + 1}',
+                                    textScaler: TextScaler.noScaling,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 13,
+                                      height: 1,
+                                    ),
+                                  )
+                                : null,
+                          ),
+                          SizedBox(width: compact ? 4 : 6),
+                          Text(
+                            section.label,
+                            style: TextStyle(fontSize: compact ? 14 : 16),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   static final _infoButtonStyle = TextButton.styleFrom(
     overlayColor: Colors.transparent,
     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
@@ -333,23 +414,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     horizontal: 20,
                     vertical: 8,
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _orderOption(
-                        '事项合集在上',
-                        selected: !provider.looseTasksFirst,
-                        circleKey: const ValueKey('todo-order-collections'),
-                        onTap: () => provider.setLooseTasksFirst(false),
-                      ),
-                      _orderOption(
-                        '零散事项在上',
-                        selected: provider.looseTasksFirst,
-                        circleKey: const ValueKey('todo-order-loose'),
-                        onTap: () => provider.setLooseTasksFirst(true),
-                      ),
-                    ],
-                  ),
+                  child: _todoOrderOptions(provider),
                 ),
               ),
               const SizedBox(height: 24),
