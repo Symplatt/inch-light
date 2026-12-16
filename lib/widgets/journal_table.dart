@@ -515,7 +515,11 @@ class _JournalTableState extends State<JournalTable> {
                   maxHeight: appListDialogMaxHeight,
                 ),
                 requestFocus: false,
-                onOpened: () => setState(() => _menuOpen = true),
+                onOpened: () {
+                  setState(() => _menuOpen = true);
+                  if (_headerFocused)
+                    FocusManager.instance.primaryFocus?.unfocus();
+                },
                 onCanceled: () => setState(() => _menuOpen = false),
                 onSelected: _tableAction,
                 itemBuilder: (_) => const [

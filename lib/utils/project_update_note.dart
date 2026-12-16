@@ -19,6 +19,11 @@ bool projectUpdateItemHasContent(ProjectUpdateItem item) =>
     item.note.content.trim().isNotEmpty ||
     item.note.document.any((operation) => operation['insert'] is Map);
 
+bool projectUpdateHasContent(ProjectUpdate update) => update.items.isNotEmpty
+    ? update.items.any(projectUpdateItemHasContent)
+    : update.content.trim().isNotEmpty ||
+          (update.note?.document.any((op) => op['insert'] is Map) ?? false);
+
 Iterable<_UpdateGroup> _updateGroups(
   UpdateProject project,
   ProjectUpdate update,

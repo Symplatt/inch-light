@@ -1,9 +1,6 @@
 name: Android build
 
 on:
-  push:
-    branches: [main]
-    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -25,7 +22,7 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter test test/journal_v3135_test.dart test/keyboard_locations_v3135_test.dart
-      - run: flutter build apk --release --split-per-abi
+      - run: flutter build apk --release --target-platform android-arm64 --split-per-abi
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk

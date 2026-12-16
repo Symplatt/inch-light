@@ -159,7 +159,9 @@ class _ProjectUpdatesPageState extends State<ProjectUpdatesPage> {
                         text: project.name,
                         children: [
                           if (project.updates.any(
-                            (update) => !update.completed,
+                            (update) =>
+                                !update.completed &&
+                                projectUpdateHasContent(update),
                           ))
                             const TextSpan(
                               text: '\u00A0·',

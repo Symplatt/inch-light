@@ -15,6 +15,8 @@ class JournalController extends quill.QuillController {
     required super.selection,
     super.config,
   }) {
+    _ensureTableTail();
+    addListener(_ensureTableTail);
     onReplaceText = _replace;
     onDelete = (position, forward) {
       if (!forward && handleDividerBackspace()) return;
@@ -30,6 +32,22 @@ class JournalController extends quill.QuillController {
       }
     };
   }
+
+  // The table's own newline cannot host a caret below the embed. Normalize
+  // before the editor captures its undo snapshot, including on paste or load.
+  void _ensureTableTail() {
+    final last = document.root.last;
+    if (last is! quill.Line || !last.hasEmbed) return;
+    final embed = last.toDelta().first.data;
+    if (embed is! Map || !embed.containsKey('table')) return;
+    document.compose(
+      Delta()
+        ..retain(document.length - 1)
+        ..insert('\n'),
+      quill.ChangeSource.local,
+    );
+  }
+
   static String? _copiedMarkdown;
   static Delta? _copiedDocument;
   String? Function(String)? preparePaste;
@@ -264,6 +282,25 @@ class JournalController extends quill.QuillController {
     if (type == null) return false;
     final start = line.documentOffset;
     final previous = start > 0 ? document.queryChild(start - 1).node : null;
+    // Backspace at the second list should remove a separating blank
+    // paragraph before applying the usual first-item unlist behavior.
+    if (type == 'ordered' &&
+        selection.baseOffset == start &&
+        previous is quill.Line &&
+        previous.length == 1 &&
+        kind(previous) == null) {
+      var before = previous.documentOffset;
+      while (before > 0) {
+        final candidate = document.queryChild(before - 1).node;
+        if (candidate is! quill.Line) break;
+        if (kind(candidate) == 'ordered') {
+          _deleteGap(start - 1, 1);
+          return true;
+        }
+        if (candidate.length != 1 || kind(candidate) != null) break;
+        before = candidate.documentOffset;
+      }
+    }
     final blank = line.toPlainText().trim().isEmpty;
     if (!blank && (selection.baseOffset != start || kind(previous) == type)) {
       return false;
@@ -437,6 +474,20 @@ class JournalController extends quill.QuillController {
     return line is quill.Line && line.hasEmbed;
   }
 
+  void _deleteGap(int index, int length) {
+    pendingTable = null;
+    document.compose(
+      Delta()
+        ..retain(index)
+        ..delete(length),
+      quill.ChangeSource.local,
+    );
+    updateSelection(
+      TextSelection.collapsed(offset: index),
+      quill.ChangeSource.local,
+    );
+  }
+
   bool _replace(int index, int length, Object? data) {
     if (!_deleting &&
         data is String &&
@@ -544,6 +595,24 @@ class JournalController extends quill.QuillController {
         !selection.isCollapsed) {
       handleTableBackspace();
       return false;
+    }
+    // Delete whole intervening paragraphs without copying their style
+    // onto the first surviving item of the second list.
+    if (index > 0 && index + length < document.length) {
+      final right = document.queryChild(index + length).node;
+      if (right is quill.Line &&
+          right.documentOffset == index + length &&
+          right.toDelta().last.attributes?['list'] == 'ordered') {
+        final left = document.queryChild(index - 1).node;
+        if (left is quill.Line &&
+            left.toDelta().last.attributes?['list'] == 'ordered') {
+          final gap = left.documentOffset + left.length;
+          if (gap >= index && gap <= index + 1 && gap < index + length) {
+            _deleteGap(gap, index + length - gap);
+            return false;
+          }
+        }
+      }
     }
     if (!selection.isCollapsed || length > 1) return true;
     var at = 0;
