@@ -112,11 +112,23 @@ class _ProjectUpdatesPageState extends State<ProjectUpdatesPage> {
   Future<void> _projects() async {
     final provider = context.read<AppProvider>();
     final data = provider.projectUpdates;
-    final projects = sortedByJournalName(
+    final originalOrder = sortedByJournalName(
       data.projects,
       (project) => project.name,
       compareFirst: (a, b) => b.editedAt.compareTo(a.editedAt),
     );
+    final pendingIds = originalOrder
+        .where(
+          (project) => project.updates.any(
+            (update) => !update.completed && projectUpdateHasContent(update),
+          ),
+        )
+        .map((project) => project.id)
+        .toSet();
+    final projects = [
+      ...originalOrder.where((project) => pendingIds.contains(project.id)),
+      ...originalOrder.where((project) => !pendingIds.contains(project.id)),
+    ];
     final result = await showDialog<({String id, String action})>(
       context: context,
       builder: (ctx) => AppAlertDialog(
@@ -133,7 +145,7 @@ class _ProjectUpdatesPageState extends State<ProjectUpdatesPage> {
             ),
           ],
         ),
-        contentPadding: const EdgeInsets.fromLTRB(24, 16, 16, 16),
+        contentPadding: const EdgeInsets.fromLTRB(24, 12, 16, 12),
         content: SizedBox(
           width: 320,
           child: ListView(
@@ -152,17 +164,13 @@ class _ProjectUpdatesPageState extends State<ProjectUpdatesPage> {
                   child: ListTile(
                     contentPadding: EdgeInsets.zero,
                     dense: true,
-                    minTileHeight: 48,
+                    minTileHeight: 40,
                     minVerticalPadding: 0,
                     title: Text.rich(
                       TextSpan(
                         text: project.name,
                         children: [
-                          if (project.updates.any(
-                            (update) =>
-                                !update.completed &&
-                                projectUpdateHasContent(update),
-                          ))
+                          if (pendingIds.contains(project.id))
                             const TextSpan(
                               text: '\u00A0·',
                               style: TextStyle(color: AppColors.textGrey),
@@ -182,6 +190,7 @@ class _ProjectUpdatesPageState extends State<ProjectUpdatesPage> {
                     trailing: project.id == data.selected?.id
                         ? const SizedBox(
                             width: 48,
+                            height: 24,
                             child: Center(child: Icon(Icons.check, size: 20)),
                           )
                         : null,

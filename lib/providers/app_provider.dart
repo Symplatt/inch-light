@@ -12,6 +12,7 @@ import '../models/journal_entry.dart';
 import '../models/last_time.dart';
 import '../models/meal_menu.dart';
 import '../models/project_updates.dart';
+import '../models/restaurant_records.dart';
 import '../models/task_model.dart';
 import '../models/todo_task_groups.dart';
 import '../models/work_log.dart';
@@ -252,6 +253,7 @@ class AppProvider extends _ProviderState
       'project_updates': _projectUpdates.toJson(),
       'academic_peers': _academicPeers.toJson(),
       'last_time': _lastTime.toJson(),
+      'restaurant_records': _restaurants.toJson(),
       if (_preferences != null) 'preferences': backupPreferences(_preferences!),
     };
     return jsonEncode(data);
@@ -283,6 +285,7 @@ class AppProvider extends _ProviderState
         'project_updates',
         'academic_peers',
         'last_time',
+        'restaurant_records',
       ].any(data.containsKey)) {
         return false;
       }
@@ -301,6 +304,11 @@ class AppProvider extends _ProviderState
           : null;
       final lastTime = data.containsKey('last_time')
           ? LastTimeData.fromJson(Map<String, dynamic>.from(data['last_time']))
+          : null;
+      final restaurants = data.containsKey('restaurant_records')
+          ? RestaurantData.fromJson(
+              Map<String, dynamic>.from(data['restaurant_records']),
+            )
           : null;
       final preferences = parseBackupPreferences(data['preferences']);
       final workLog = data.containsKey('work_log')
@@ -364,6 +372,7 @@ class AppProvider extends _ProviderState
         await updateAcademicPeers((_) => academicPeers);
       }
       if (lastTime != null) await updateLastTime((_) => lastTime);
+      if (restaurants != null) await updateRestaurants((_) => restaurants);
       if (workLog != null) {
         await updateWorkLog((_) => workLog, rememberDeletions: false);
       }

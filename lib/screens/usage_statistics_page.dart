@@ -24,6 +24,10 @@ class UsageStatisticsPage extends StatelessWidget {
     final modules = projects.expand((project) => project.modules).toList();
     final lastItems = app.lastTime.items;
     final peers = app.academicPeers.peers;
+    final restaurantLists = app.restaurants.lists;
+    final restaurants = restaurantLists
+        .expand((list) => list.restaurants)
+        .toList();
     // These are current stored records, not lifetime activity counters. No new
     // telemetry or persistence is needed, so importing/deleting data stays exact.
     final toolSections = sortedByJournalName<_StatisticsSection>([
@@ -77,6 +81,14 @@ class UsageStatisticsPage extends StatelessWidget {
             degree,
             '${peers.where((peer) => peer.profile.degree == degree).length}',
           ),
+      ]),
+      _StatisticsSection('盘飧记', [
+        ('名单', '${restaurantLists.length}'),
+        ('饭店', '${restaurants.length}'),
+        (
+          '菜品',
+          '${restaurants.fold<int>(0, (sum, restaurant) => sum + restaurant.dishes.length)}',
+        ),
       ]),
     ], (section) => section.title);
     final sections = [

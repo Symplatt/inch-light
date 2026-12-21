@@ -6,6 +6,7 @@ import 'academic_peers_page.dart';
 import 'last_time_page.dart';
 import 'meal_page.dart';
 import 'project_updates_page.dart';
+import 'restaurant_page.dart';
 import 'usage_statistics_page.dart';
 import 'work_log_page.dart';
 
@@ -25,6 +26,12 @@ enum AppTool {
     AcademicPeersPage.new,
   ),
   lastTime('last_time', '上一次', ToolIcon.lastTime, LastTimePage.new),
+  restaurantRecords(
+    'restaurant_records',
+    '盘飧记',
+    Icon(Icons.restaurant_menu_rounded, size: 32, color: Color(0xFF454545)),
+    RestaurantPage.new,
+  ),
   usageStatistics(
     'usage_statistics',
     '使用统计',

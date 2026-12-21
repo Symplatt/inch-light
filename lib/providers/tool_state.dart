@@ -249,6 +249,28 @@ mixin _ToolState on _ProviderState {
     });
   }
 
+  RestaurantData _restaurants = RestaurantData.empty();
+  RestaurantData get restaurants => _restaurants;
+  final _restaurantWrite = _WriteQueue();
+
+  Future<void> updateRestaurants(
+    RestaurantData Function(RestaurantData) update,
+  ) {
+    return _restaurantWrite.run(() async {
+      await ready;
+      final next = update(_restaurants);
+      final prefs = await SharedPreferences.getInstance();
+      if (!await prefs.setString(
+        'restaurant_records',
+        jsonEncode(next.toJson()),
+      )) {
+        throw StateError('盘飧记保存失败，请重试');
+      }
+      _restaurants = next;
+      _notifyIfActive();
+    });
+  }
+
   WorkLogData _workLog = WorkLogData.empty();
   WorkLogData get workLog => _workLog;
   final _workLogWrite = _WriteQueue();
@@ -350,6 +372,12 @@ mixin _ToolState on _ProviderState {
   }
 
   Future<void> _loadToolData(SharedPreferences prefs) async {
+    final restaurantJson = prefs.getString('restaurant_records');
+    if (restaurantJson != null) {
+      _restaurants = RestaurantData.fromJson(
+        jsonDecode(restaurantJson) as Map<String, dynamic>,
+      );
+    }
     final mealJson = prefs.getString('meal_menus');
     if (mealJson != null) {
       final saved = jsonDecode(mealJson) as Map<String, dynamic>;
