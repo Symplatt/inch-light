@@ -29,8 +29,11 @@ List<({int value, String unit})> countdownParts(
   }
 
   var months = (deadline.year - now.year) * 12 + deadline.month - now.month;
-  if (atMonth(months).isAfter(deadline)) months--;
-  final anchor = atMonth(months);
+  var anchor = atMonth(months);
+  if (anchor.isAfter(deadline)) {
+    months--;
+    anchor = atMonth(months);
+  }
   // UTC date components count calendar days without daylight-saving drift.
   var days = DateTime.utc(
     deadline.year,

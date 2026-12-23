@@ -600,11 +600,13 @@ class _DishListState extends State<_DishList> {
     super.didUpdateWidget(oldWidget);
     // Remove moved/removed rows first, then insert at their new sorted position.
     final target = widget.dishes;
+    final byId = {for (final dish in target) dish.id: dish};
     for (var i = _items.length - 1; i >= 0; i--) {
-      final index = target.indexWhere((d) => d.id == _items[i].id);
-      if (index < 0 ||
-          target[index].lastEaten != _items[i].lastEaten ||
-          target[index].name != _items[i].name) {
+      final current = _items[i];
+      final next = byId[current.id];
+      if (next == null ||
+          next.lastEaten != current.lastEaten ||
+          next.name != current.name) {
         final removed = _items.removeAt(i);
         _key.currentState!.removeItem(
           i,

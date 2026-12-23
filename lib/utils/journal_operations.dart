@@ -51,9 +51,7 @@ class _Line {
   _Line(this.atoms, this.attributes);
   List<_Atom> atoms;
   final Map<String, dynamic> attributes;
-  bool get blank => atoms.every(
-    (a) => a.value is String && (a.value as String).trim().isEmpty,
-  );
+  bool get blank => atoms.every(_space);
   bool get bullet => attributes['list'] == 'bullet';
   int get indent => attributes['indent'] as int? ?? 0;
 }
@@ -84,8 +82,13 @@ List<_Line> _lines(List<dynamic> document) {
   return lines;
 }
 
+final _alphaNumeric = RegExp(r'^[A-Za-z0-9]$');
+final _symbol = RegExp(r'^[+\-×÷<>=＜＞＝≤≥≠≈/@\\]$');
+final _wordCharacter = RegExp(r'^[A-Za-z0-9_]$');
+final _letter = RegExp(r'[A-Za-z]');
+
 bool _english(dynamic value) =>
-    value is String && RegExp(r'^[A-Za-z0-9]$').hasMatch(value);
+    value is String && _alphaNumeric.hasMatch(value);
 bool _han(dynamic value) {
   if (value is! String || value.runes.length != 1) return false;
   final rune = value.runes.single;
@@ -93,11 +96,12 @@ bool _han(dynamic value) {
       (rune >= 0x20000 && rune <= 0x323af);
 }
 
+// Each text atom is one rune. Match String.trim, including U+0085, even
+// when the whitespace spans differently formatted fragments of a heading.
 bool _space(_Atom atom) =>
-    atom.value is String && RegExp(r'^\s$').hasMatch(atom.value);
+    atom.value is String && (atom.value as String).trim().isEmpty;
 
-bool _spacedSymbol(dynamic value) =>
-    value is String && RegExp(r'^[+\-×÷<>=＜＞＝≤≥≠≈/@\\]$').hasMatch(value);
+bool _spacedSymbol(dynamic value) => value is String && _symbol.hasMatch(value);
 
 List<_Atom> _normalize(List<_Atom> atoms) {
   // Code spans are opaque except for whitespace at their two boundaries.
@@ -123,15 +127,8 @@ List<_Atom> _normalize(List<_Atom> atoms) {
     trimmed.addAll(atoms.sublist(start, last));
     i = end;
   }
+  // The spacing pass also drops leading and trailing runs.
   atoms = trimmed;
-  // Trim each logical line before spacing normalization, including Unicode
-  // whitespace and leading runs split across different rich-text styles.
-  atoms = atoms
-      .skipWhile(
-        (atom) =>
-            atom.value is String && (atom.value as String).trimLeft().isEmpty,
-      )
-      .toList();
   final out = <_Atom>[];
   for (var i = 0; i < atoms.length; i++) {
     final atom = atoms[i];
@@ -418,7 +415,7 @@ Set<JournalOperation> availableJournalOperations(
     JournalOperation.deleteAllContent,
   };
   if (titleBold) result.add(JournalOperation.removeBold);
-  var hasLetters = RegExp(r'[A-Za-z]').hasMatch(title);
+  var hasLetters = _letter.hasMatch(title);
   for (final line in _lines(document)) {
     if (line.blank) result.add(JournalOperation.clearBlankLines);
     if (line.bullet) result.add(JournalOperation.shuffleBullets);
@@ -437,11 +434,11 @@ Set<JournalOperation> availableJournalOperations(
         result.add(JournalOperation.removeBold);
       }
       if (atom.value is String && atom.attributes['code'] != true) {
-        hasLetters |= RegExp(r'[A-Za-z]').hasMatch(atom.value as String);
+        hasLetters |= _letter.hasMatch(atom.value as String);
       }
       if (atom.value is Map && atom.value['table'] is String) {
         final table = JournalTableData.decode(atom.value['table']);
-        hasLetters |= RegExp(r'[A-Za-z]').hasMatch(table.plainText);
+        hasLetters |= _letter.hasMatch(table.plainText);
         if (table.headerBold) result.add(JournalOperation.removeBold);
       }
     }
@@ -562,8 +559,7 @@ List<dynamic> transformJournalDocument(
       }
       if (operation == JournalOperation.capitalize) {
         final word =
-            atom.value is String &&
-            RegExp(r'^[A-Za-z0-9_]$').hasMatch(atom.value);
+            atom.value is String && _wordCharacter.hasMatch(atom.value);
         if (word && !inWord && atom.attributes['code'] != true) {
           atom.value = (atom.value as String).toUpperCase();
         }
@@ -572,27 +568,18 @@ List<dynamic> transformJournalDocument(
             inWord &&
             i + 1 < line.atoms.length &&
             line.atoms[i + 1].value is String &&
-            RegExp(r'^[A-Za-z0-9_]$').hasMatch(line.atoms[i + 1].value);
+            _wordCharacter.hasMatch(line.atoms[i + 1].value);
         inWord = word || joinsWord;
       }
       final value = atom.value;
       if (value is Map && value['table'] is String) {
-        var table = JournalTableData.decode(value['table']);
-        for (final row in table.rows) {
-          for (var column = 0; column < table.columns; column++) {
-            table = table.edit(
-              row.id,
-              column,
-              transformJournalText(row.cells[column], operation),
-            );
-          }
-        }
-        if (operation == JournalOperation.removeBold) {
-          table = table.withoutBold();
-        }
+        final table = JournalTableData.decode(value['table']);
+        final updated = operation == JournalOperation.removeBold
+            ? table.withoutBold()
+            : table.mapCells((text) => transformJournalText(text, operation));
         atom.value = <String, dynamic>{
           ...Map<String, dynamic>.from(value),
-          'table': table.encode(),
+          'table': updated.encode(),
         };
       }
     }

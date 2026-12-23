@@ -1,6 +1,188 @@
 part of 'app_provider.dart';
 
+typedef _ToolDeletion<T> = ({
+  String parentId,
+  T item,
+  int index,
+  DateTime deletedAt,
+});
+
+typedef _ToolGroups<T> = Iterable<(String, List<T>)>;
+
+_ToolGroups<MealDish> _dishesByMenu(MealData data) =>
+    data.menus.map((m) => (m.id, m.dishes));
+
+_ToolGroups<ProjectUpdate> _updatesByProject(ProjectUpdatesData data) =>
+    data.projects.map((p) => (p.id, p.updates));
+
+_ToolGroups<WorkLogItem> _logsByDay(WorkLogData data) =>
+    data.days.entries.map((day) => (day.key, day.value));
+
+// Unchanged days share a list. Text edits and appends preserve the ID prefix,
+// so none of these common writes needs a global deletion scan.
+bool _mayHaveRemovals(List<WorkLogItem> before, List<WorkLogItem>? after) {
+  if (identical(before, after)) return false;
+  if (after == null || after.length < before.length) return true;
+  for (var i = 0; i < before.length; i++) {
+    if (before[i].id != after[i].id) return true;
+  }
+  return false;
+}
+
 mixin _ToolState on _ProviderState {
+  bool _expireToolDeletions() {
+    var changed = false;
+    void expire<T>(List<_ToolDeletion<T>> recent) {
+      if (recent.isEmpty) return;
+      final before = recent.length;
+      recent.removeWhere((entry) => !_recoverable(entry.deletedAt));
+      if (before != recent.length) changed = true;
+    }
+
+    expire(_recentMealDeletions);
+    expire(_recentProjectUpdateDeletions);
+    expire(_recentWorkLogDeletions);
+    return changed;
+  }
+
+  // Track removals only when requested. Most writes have no recovery history,
+  // so editing a single item need not build an index of the whole library.
+  List<_ToolDeletion<T>> _nextDeletions<T>(
+    List<_ToolDeletion<T>> previous,
+    _ToolGroups<T> before,
+    _ToolGroups<T> after,
+    String Function(T) idOf, {
+    required bool rememberDeletions,
+    required bool clearRecovery,
+    bool keepMissingParents = false,
+  }) {
+    if ((clearRecovery || previous.isEmpty) &&
+        (!rememberDeletions || before.isEmpty)) {
+      return [];
+    }
+    final parents = <String>{};
+    final live = <String>{};
+    for (final (parentId, items) in after) {
+      if (!keepMissingParents) parents.add(parentId);
+      live.addAll(items.map(idOf));
+    }
+
+    // Removing a menu or project drops its recovery entries. A work log day
+    // disappears when its last item is removed and must still be recoverable.
+    bool retained(String id) => keepMissingParents || parents.contains(id);
+    final recent = <_ToolDeletion<T>>[
+      if (!clearRecovery)
+        for (final entry in previous)
+          if (_recoverable(entry.deletedAt) &&
+              retained(entry.parentId) &&
+              !live.contains(idOf(entry.item)))
+            entry,
+    ];
+    if (rememberDeletions) {
+      for (final (parentId, items) in before) {
+        if (!retained(parentId)) continue;
+        // Restore in reverse deletion order to preserve the original indices.
+        for (var i = items.length - 1; i >= 0; i--) {
+          if (!live.contains(idOf(items[i]))) {
+            recent.add((
+              parentId: parentId,
+              item: items[i],
+              index: i,
+              deletedAt: _journalNow(),
+            ));
+          }
+        }
+      }
+    }
+    return recent;
+  }
+
+  Future<void> _saveTool(
+    String key,
+    Map<String, dynamic> data,
+    String failure, {
+    List<_ToolDeletion<Object>>? recent,
+    String parentKey = 'parentId',
+  }) async {
+    // Save recovery copies and live items together. jsonEncode calls each
+    // item's toJson, using exactly the same format as the live collection.
+    final encoded = jsonEncode({
+      ...data,
+      if (recent != null)
+        'recentlyDeleted': [
+          for (final entry in recent)
+            {
+              parentKey: entry.parentId,
+              'item': entry.item,
+              'index': entry.index,
+              'deletedAt': entry.deletedAt.toIso8601String(),
+            },
+        ],
+    });
+    final prefs = await SharedPreferences.getInstance();
+    if (!await prefs.setString(key, encoded)) throw StateError(failure);
+  }
+
+  List<_ToolDeletion<T>> _readDeletions<T>(
+    Map<String, dynamic> data,
+    T Function(Map<String, dynamic>) decode, {
+    String parentKey = 'parentId',
+    bool Function(String, T)? accept,
+  }) {
+    final recent = <_ToolDeletion<T>>[];
+    final copies = data['recentlyDeleted'];
+    if (copies is! List) return recent;
+    for (final raw in copies) {
+      try {
+        final deletedAt = DateTime.parse(raw['deletedAt'] as String);
+        if (!_recoverable(deletedAt)) continue;
+        final parentId = raw[parentKey] as String;
+        final item = decode(Map<String, dynamic>.from(raw['item'] as Map));
+        if (accept != null && !accept(parentId, item)) continue;
+        recent.add((
+          parentId: parentId,
+          item: item,
+          index: raw['index'] as int,
+          deletedAt: deletedAt,
+        ));
+      } catch (_) {
+        // A corrupt recovery copy must not block loading live data.
+      }
+    }
+    return recent;
+  }
+
+  ({List<P> parents, int count}) _restoreGroupedItems<P, T>(
+    List<P> parents,
+    List<_ToolDeletion<T>> recent, {
+    required String Function(P) parentId,
+    required List<T> Function(P) itemsOf,
+    required String Function(T) itemId,
+    required P Function(P, List<T>) withItems,
+  }) {
+    final positions = {for (final (i, p) in parents.indexed) parentId(p): i};
+    final changed = <int, List<T>>{};
+    final ids = <int, Set<String>>{};
+    var count = 0;
+    for (final entry in recent.reversed) {
+      final index = positions[entry.parentId];
+      if (index == null || !_recoverable(entry.deletedAt)) continue;
+      final original = itemsOf(parents[index]);
+      final live = ids[index] ??= original.map(itemId).toSet();
+      if (!live.add(itemId(entry.item))) continue;
+      // Preserve the last edit order when withUpdates stamps each project.
+      final items = changed.remove(index) ?? [...original];
+      items.insert(entry.index.clamp(0, items.length), entry.item);
+      changed[index] = items;
+      count++;
+    }
+    final next = [...parents];
+    for (final entry in changed.entries) {
+      next[entry.key] = withItems(parents[entry.key], entry.value);
+    }
+    return (parents: next, count: count);
+  }
+
   bool _autoOpenLastTool = false;
   String? _lastTool;
   bool get autoOpenLastTool => _autoOpenLastTool;
@@ -27,8 +209,7 @@ mixin _ToolState on _ProviderState {
   MealData get meals => _meals;
   final _mealWrite = _WriteQueue();
 
-  List<({String parentId, MealDish item, int index, DateTime deletedAt})>
-  _recentMealDeletions = [];
+  List<_ToolDeletion<MealDish>> _recentMealDeletions = [];
 
   int get recoverableMealCount => _recentMealDeletions
       .where((entry) => _recoverable(entry.deletedAt))
@@ -37,22 +218,17 @@ mixin _ToolState on _ProviderState {
   Future<int> restoreRecentMealItems() async {
     var count = 0;
     await updateMeals((data) {
-      var next = data;
-      for (final entry in _recentMealDeletions.reversed) {
-        if (!_recoverable(entry.deletedAt)) continue;
-        final parent = next.menus
-            .where((p) => p.id == entry.parentId)
-            .firstOrNull;
-        if (parent == null ||
-            parent.dishes.any((item) => item.id == entry.item.id)) {
-          continue;
-        }
-        final items = [...parent.dishes];
-        items.insert(entry.index.clamp(0, items.length), entry.item);
-        next = next.replace(parent.withDishes(items));
-        count++;
-      }
-      return next;
+      final result = _restoreGroupedItems(
+        data.menus,
+        _recentMealDeletions,
+        parentId: (p) => p.id,
+        itemsOf: (p) => p.dishes,
+        itemId: (item) => item.id,
+        withItems: (p, items) => p.withDishes(items),
+      );
+      count = result.count;
+      if (count == 0) return data;
+      return MealData(menus: result.parents, selectedId: data.selectedId);
     });
     return count;
   }
@@ -62,56 +238,23 @@ mixin _ToolState on _ProviderState {
     bool rememberDeletions = false,
     bool clearRecovery = false,
   }) {
-    // Save live data and recovery copies together; failed writes change neither.
     return _mealWrite.run(() async {
       await ready;
       final next = update(_meals);
-      final parents = next.menus.map((p) => p.id).toSet();
-      final live = next.menus
-          .expand((p) => p.dishes)
-          .map((item) => item.id)
-          .toSet();
-      final recent = _recentMealDeletions
-          .where(
-            (entry) =>
-                !clearRecovery &&
-                _recoverable(entry.deletedAt) &&
-                parents.contains(entry.parentId) &&
-                !live.contains(entry.item.id),
-          )
-          .toList();
-      if (rememberDeletions) {
-        for (final parent in _meals.menus) {
-          if (!parents.contains(parent.id)) continue;
-          for (var index = parent.dishes.length - 1; index >= 0; index--) {
-            final item = parent.dishes[index];
-            if (!live.contains(item.id)) {
-              recent.add((
-                parentId: parent.id,
-                item: item,
-                index: index,
-                deletedAt: _journalNow(),
-              ));
-            }
-          }
-        }
-      }
-      final encoded = jsonEncode({
-        ...next.toJson(),
-        'recentlyDeleted': [
-          for (final entry in recent)
-            {
-              'parentId': entry.parentId,
-              'item': entry.item.toJson(),
-              'index': entry.index,
-              'deletedAt': entry.deletedAt.toIso8601String(),
-            },
-        ],
-      });
-      final prefs = await SharedPreferences.getInstance();
-      if (!await prefs.setString('meal_menus', encoded)) {
-        throw StateError('菜单保存失败，请重试');
-      }
+      final recent = _nextDeletions(
+        _recentMealDeletions,
+        _dishesByMenu(_meals),
+        _dishesByMenu(next),
+        (item) => item.id,
+        rememberDeletions: rememberDeletions,
+        clearRecovery: clearRecovery,
+      );
+      await _saveTool(
+        'meal_menus',
+        next.toJson(),
+        '菜单保存失败，请重试',
+        recent: recent,
+      );
       _meals = next;
       _recentMealDeletions = recent;
       _notifyIfActive();
@@ -122,8 +265,7 @@ mixin _ToolState on _ProviderState {
   ProjectUpdatesData get projectUpdates => _projectUpdates;
   final _projectUpdatesWrite = _WriteQueue();
 
-  List<({String parentId, ProjectUpdate item, int index, DateTime deletedAt})>
-  _recentProjectUpdateDeletions = [];
+  List<_ToolDeletion<ProjectUpdate>> _recentProjectUpdateDeletions = [];
 
   int get recoverableProjectUpdateCount => _recentProjectUpdateDeletions
       .where((entry) => _recoverable(entry.deletedAt))
@@ -132,22 +274,20 @@ mixin _ToolState on _ProviderState {
   Future<int> restoreRecentProjectUpdateItems() async {
     var count = 0;
     await updateProjectUpdates((data) {
-      var next = data;
-      for (final entry in _recentProjectUpdateDeletions.reversed) {
-        if (!_recoverable(entry.deletedAt)) continue;
-        final parent = next.projects
-            .where((p) => p.id == entry.parentId)
-            .firstOrNull;
-        if (parent == null ||
-            parent.updates.any((item) => item.id == entry.item.id)) {
-          continue;
-        }
-        final items = [...parent.updates];
-        items.insert(entry.index.clamp(0, items.length), entry.item);
-        next = next.replace(parent.withUpdates(items));
-        count++;
-      }
-      return next;
+      final result = _restoreGroupedItems(
+        data.projects,
+        _recentProjectUpdateDeletions,
+        parentId: (p) => p.id,
+        itemsOf: (p) => p.updates,
+        itemId: (item) => item.id,
+        withItems: (p, items) => p.withUpdates(items),
+      );
+      count = result.count;
+      if (count == 0) return data;
+      return ProjectUpdatesData(
+        projects: result.parents,
+        selectedId: data.selectedId,
+      );
     });
     return count;
   }
@@ -157,56 +297,23 @@ mixin _ToolState on _ProviderState {
     bool rememberDeletions = false,
     bool clearRecovery = false,
   }) {
-    // Save live data and recovery copies together; failed writes change neither.
     return _projectUpdatesWrite.run(() async {
       await ready;
       final next = update(_projectUpdates);
-      final parents = next.projects.map((p) => p.id).toSet();
-      final live = next.projects
-          .expand((p) => p.updates)
-          .map((item) => item.id)
-          .toSet();
-      final recent = _recentProjectUpdateDeletions
-          .where(
-            (entry) =>
-                !clearRecovery &&
-                _recoverable(entry.deletedAt) &&
-                parents.contains(entry.parentId) &&
-                !live.contains(entry.item.id),
-          )
-          .toList();
-      if (rememberDeletions) {
-        for (final parent in _projectUpdates.projects) {
-          if (!parents.contains(parent.id)) continue;
-          for (var index = parent.updates.length - 1; index >= 0; index--) {
-            final item = parent.updates[index];
-            if (!live.contains(item.id)) {
-              recent.add((
-                parentId: parent.id,
-                item: item,
-                index: index,
-                deletedAt: _journalNow(),
-              ));
-            }
-          }
-        }
-      }
-      final encoded = jsonEncode({
-        ...next.toJson(),
-        'recentlyDeleted': [
-          for (final entry in recent)
-            {
-              'parentId': entry.parentId,
-              'item': entry.item.toJson(),
-              'index': entry.index,
-              'deletedAt': entry.deletedAt.toIso8601String(),
-            },
-        ],
-      });
-      final prefs = await SharedPreferences.getInstance();
-      if (!await prefs.setString('project_updates', encoded)) {
-        throw StateError('项目更新保存失败，请重试');
-      }
+      final recent = _nextDeletions(
+        _recentProjectUpdateDeletions,
+        _updatesByProject(_projectUpdates),
+        _updatesByProject(next),
+        (item) => item.id,
+        rememberDeletions: rememberDeletions,
+        clearRecovery: clearRecovery,
+      );
+      await _saveTool(
+        'project_updates',
+        next.toJson(),
+        '项目更新保存失败，请重试',
+        recent: recent,
+      );
       _projectUpdates = next;
       _recentProjectUpdateDeletions = recent;
       _notifyIfActive();
@@ -223,10 +330,7 @@ mixin _ToolState on _ProviderState {
     return _academicPeersWrite.run(() async {
       await ready;
       final next = update(_academicPeers);
-      final prefs = await SharedPreferences.getInstance();
-      if (!await prefs.setString('academic_peers', jsonEncode(next.toJson()))) {
-        throw StateError('同门资料保存失败，请重试');
-      }
+      await _saveTool('academic_peers', next.toJson(), '同门资料保存失败，请重试');
       _academicPeers = next;
       _notifyIfActive();
     });
@@ -240,10 +344,7 @@ mixin _ToolState on _ProviderState {
     return _lastTimeWrite.run(() async {
       await ready;
       final next = update(_lastTime);
-      final prefs = await SharedPreferences.getInstance();
-      if (!await prefs.setString('last_time', jsonEncode(next.toJson()))) {
-        throw StateError('事项保存失败，请重试');
-      }
+      await _saveTool('last_time', next.toJson(), '事项保存失败，请重试');
       _lastTime = next;
       _notifyIfActive();
     });
@@ -259,13 +360,7 @@ mixin _ToolState on _ProviderState {
     return _restaurantWrite.run(() async {
       await ready;
       final next = update(_restaurants);
-      final prefs = await SharedPreferences.getInstance();
-      if (!await prefs.setString(
-        'restaurant_records',
-        jsonEncode(next.toJson()),
-      )) {
-        throw StateError('盘飧记保存失败，请重试');
-      }
+      await _saveTool('restaurant_records', next.toJson(), '盘飧记保存失败，请重试');
       _restaurants = next;
       _notifyIfActive();
     });
@@ -275,8 +370,7 @@ mixin _ToolState on _ProviderState {
   WorkLogData get workLog => _workLog;
   final _workLogWrite = _WriteQueue();
 
-  List<({String day, WorkLogItem item, int index, DateTime deletedAt})>
-  _recentWorkLogDeletions = [];
+  List<_ToolDeletion<WorkLogItem>> _recentWorkLogDeletions = [];
 
   int get recoverableWorkLogCount =>
       _recentWorkLogDeletions.where((e) => _recoverable(e.deletedAt)).length;
@@ -284,32 +378,31 @@ mixin _ToolState on _ProviderState {
   Future<int> restoreRecentWorkLogItems() async {
     var count = 0;
     await updateWorkLog((data) {
-      var next = data;
+      final changes = <String, List<WorkLogItem>>{};
+      final liveIds = {
+        for (final items in data.days.values)
+          for (final item in items) item.id,
+      };
+      final columnIds = data.columns.map((column) => column.id).toSet();
       for (final entry in _recentWorkLogDeletions.reversed) {
-        if (!_recoverable(entry.deletedAt) ||
-            next.days.values
-                .expand((items) => items)
-                .any((item) => item.id == entry.item.id)) {
+        if (!_recoverable(entry.deletedAt) || !liveIds.add(entry.item.id)) {
           continue;
         }
-        final items = [...?next.days[entry.day]];
         var item = entry.item;
-        if (!data.columns.any((c) => c.id == item.columnId)) {
+        if (!columnIds.contains(item.columnId)) {
           final target = data.columns.firstWhere(
             (c) => item.columnId == 'skill'
                 ? c.id == 'study' || c.name == '学习'
                 : c.id == 'other' || c.name == '其他',
           );
-          item = WorkLogItem(id: item.id, columnId: target.id, text: item.text);
+          item = item.withColumn(target.id);
         }
+        final day = entry.parentId;
+        final items = changes.putIfAbsent(day, () => [...?data.days[day]]);
         items.insert(entry.index.clamp(0, items.length), item);
-        next = WorkLogData(
-          columns: next.columns,
-          days: {...next.days, entry.day: items},
-        );
         count++;
       }
-      return next;
+      return data.withDayChanges(changes);
     });
     return count;
   }
@@ -318,53 +411,27 @@ mixin _ToolState on _ProviderState {
     WorkLogData Function(WorkLogData) update, {
     bool rememberDeletions = true,
   }) {
-    // Live items and recovery copies share one atomic, serialized write.
     return _workLogWrite.run(() async {
       await ready;
       final next = update(_workLog);
-      final liveIds = next.days.values
-          .expand((items) => items)
-          .map((item) => item.id)
-          .toSet();
-      final recent = rememberDeletions
-          ? _recentWorkLogDeletions
-                .where(
-                  (e) =>
-                      _recoverable(e.deletedAt) && !liveIds.contains(e.item.id),
-                )
-                .toList()
-          : <({String day, WorkLogItem item, int index, DateTime deletedAt})>[];
-      if (rememberDeletions) {
-        for (final day in _workLog.days.entries) {
-          for (var index = day.value.length - 1; index >= 0; index--) {
-            final item = day.value[index];
-            if (!liveIds.contains(item.id)) {
-              recent.add((
-                day: day.key,
-                item: item,
-                index: index,
-                deletedAt: _journalNow(),
-              ));
-            }
-          }
-        }
-      }
-      final prefs = await SharedPreferences.getInstance();
-      final encoded = jsonEncode({
-        ...next.toJson(),
-        'recentlyDeleted': [
-          for (final entry in recent)
-            {
-              'day': entry.day,
-              'item': entry.item.toJson(),
-              'index': entry.index,
-              'deletedAt': entry.deletedAt.toIso8601String(),
-            },
-        ],
-      });
-      if (!await prefs.setString('work_log', encoded)) {
-        throw StateError('工作日志保存失败，请重试');
-      }
+      final recent = _nextDeletions(
+        _recentWorkLogDeletions,
+        _logsByDay(
+          _workLog,
+        ).where((day) => _mayHaveRemovals(day.$2, next.days[day.$1])),
+        _logsByDay(next),
+        (item) => item.id,
+        rememberDeletions: rememberDeletions,
+        clearRecovery: !rememberDeletions,
+        keepMissingParents: true,
+      );
+      await _saveTool(
+        'work_log',
+        next.toJson(),
+        '工作日志保存失败，请重试',
+        recent: recent,
+        parentKey: 'day',
+      );
       _workLog = next;
       _recentWorkLogDeletions = recent;
       _notifyIfActive();
@@ -382,59 +449,29 @@ mixin _ToolState on _ProviderState {
     if (mealJson != null) {
       final saved = jsonDecode(mealJson) as Map<String, dynamic>;
       _meals = MealData.fromJson(saved);
-      for (final raw in saved['recentlyDeleted'] as List? ?? const []) {
-        try {
-          final deletedAt = DateTime.parse(raw['deletedAt'] as String);
-          final parentId = raw['parentId'] as String;
-          final item = MealDish.fromJson(
-            Map<String, dynamic>.from(raw['item'] as Map),
-          );
-          if (_recoverable(deletedAt) &&
-              _meals.menus.any(
-                (p) =>
-                    p.id == parentId &&
-                    !p.dishes.any((live) => live.id == item.id),
-              )) {
-            _recentMealDeletions.add((
-              parentId: parentId,
-              item: item,
-              index: raw['index'] as int,
-              deletedAt: deletedAt,
-            ));
-          }
-        } catch (_) {
-          // Invalid recovery copies must not prevent loading live data.
-        }
-      }
+      late final live = {
+        for (final menu in _meals.menus)
+          menu.id: menu.dishes.map((dish) => dish.id).toSet(),
+      };
+      _recentMealDeletions = _readDeletions(
+        saved,
+        MealDish.fromJson,
+        accept: (id, dish) => live[id]?.contains(dish.id) == false,
+      );
     }
     final projectUpdatesJson = prefs.getString('project_updates');
     if (projectUpdatesJson != null) {
       final saved = jsonDecode(projectUpdatesJson) as Map<String, dynamic>;
       _projectUpdates = ProjectUpdatesData.fromJson(saved);
-      for (final raw in saved['recentlyDeleted'] as List? ?? const []) {
-        try {
-          final deletedAt = DateTime.parse(raw['deletedAt'] as String);
-          final parentId = raw['parentId'] as String;
-          final item = ProjectUpdate.fromJson(
-            Map<String, dynamic>.from(raw['item'] as Map),
-          );
-          if (_recoverable(deletedAt) &&
-              _projectUpdates.projects.any(
-                (p) =>
-                    p.id == parentId &&
-                    !p.updates.any((live) => live.id == item.id),
-              )) {
-            _recentProjectUpdateDeletions.add((
-              parentId: parentId,
-              item: item,
-              index: raw['index'] as int,
-              deletedAt: deletedAt,
-            ));
-          }
-        } catch (_) {
-          // Invalid recovery copies must not prevent loading live data.
-        }
-      }
+      late final live = {
+        for (final project in _projectUpdates.projects)
+          project.id: project.updates.map((update) => update.id).toSet(),
+      };
+      _recentProjectUpdateDeletions = _readDeletions(
+        saved,
+        ProjectUpdate.fromJson,
+        accept: (id, update) => live[id]?.contains(update.id) == false,
+      );
     }
     // The user requested clearing all pre-3.21 update records once. Persist
     // the marker only after the cleared data, so retries stay idempotent.
@@ -472,23 +509,11 @@ mixin _ToolState on _ProviderState {
     if (workLogJson != null) {
       final saved = jsonDecode(workLogJson) as Map<String, dynamic>;
       _workLog = WorkLogData.fromJson(saved);
-      for (final raw in saved['recentlyDeleted'] as List? ?? const []) {
-        try {
-          final deletedAt = DateTime.parse(raw['deletedAt'] as String);
-          if (_recoverable(deletedAt)) {
-            _recentWorkLogDeletions.add((
-              day: raw['day'] as String,
-              item: WorkLogItem.fromJson(
-                Map<String, dynamic>.from(raw['item'] as Map),
-              ),
-              index: raw['index'] as int,
-              deletedAt: deletedAt,
-            ));
-          }
-        } catch (_) {
-          // An invalid recovery copy must not block loading live items.
-        }
-      }
+      _recentWorkLogDeletions = _readDeletions(
+        saved,
+        WorkLogItem.fromJson,
+        parentKey: 'day',
+      );
     }
   }
 }

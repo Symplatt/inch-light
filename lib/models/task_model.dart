@@ -78,11 +78,13 @@ class TaskItem {
     'collectionId': collectionId,
   };
 
-  factory TaskItem.fromJson(Map<String, dynamic> json) {
+  // The containing list is authoritative for legacy backups with missing or
+  // inconsistent type IDs. Future edits must write back to that same list.
+  factory TaskItem.fromJson(Map<String, dynamic> json, {TaskType? section}) {
     return TaskItem(
       id: json['id'],
       title: json['title'],
-      type: json['type'] == 1 ? TaskType.daily : TaskType.normal,
+      type: section ?? (json['type'] == 1 ? TaskType.daily : TaskType.normal),
       isCompleted: json['isCompleted'] ?? false,
       deadline: json['deadline'] != null
           ? DateTime.parse(json['deadline'])

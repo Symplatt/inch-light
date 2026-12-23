@@ -38,6 +38,9 @@ class WorkLogItem {
   final String columnId;
   final String text;
 
+  WorkLogItem withColumn(String value) =>
+      WorkLogItem(id: id, columnId: value, text: text);
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'columnId': columnId,
@@ -69,11 +72,8 @@ class WorkLogData {
     required Map<String, List<WorkLogItem>> days,
   }) {
     // Normalize old data and imported backups through the same migration.
-    final skillIds = columns
-        .where((c) => c.id == 'skill')
-        .map((c) => c.id)
-        .toSet();
-    final normalized = columns.where((c) => !skillIds.contains(c.id)).toList();
+    final normalized = columns.where((c) => c.id != 'skill').toList();
+    final migrateSkill = normalized.length != columns.length;
     for (final column in defaultColumns) {
       if (!normalized.any((c) => c.id == column.id || c.name == column.name)) {
         normalized.add(column);
@@ -83,31 +83,24 @@ class WorkLogData {
       (c) => c.id == 'study' || c.name == '学习',
     );
     return WorkLogData._(
-      columns: normalized,
-      days: {
+      columns: List.unmodifiable(normalized),
+      days: Map.unmodifiable({
         for (final day in days.entries)
-          day.key: [
-            for (final item in day.value)
-              skillIds.contains(item.columnId)
-                  ? WorkLogItem(
-                      id: item.id,
-                      columnId: study.id,
-                      text: item.text,
-                    )
-                  : item,
-          ],
-      },
+          day.key: List<WorkLogItem>.unmodifiable(
+            migrateSkill
+                ? day.value.map(
+                    (item) => item.columnId == 'skill'
+                        ? item.withColumn(study.id)
+                        : item,
+                  )
+                : day.value,
+          ),
+      }),
     );
   }
 
-  WorkLogData._({
-    required List<WorkLogColumn> columns,
-    required Map<String, List<WorkLogItem>> days,
-  }) : columns = List.unmodifiable(columns),
-       days = Map.unmodifiable({
-         for (final day in days.entries)
-           day.key: List<WorkLogItem>.unmodifiable(day.value),
-       });
+  // Internal edits can share previously frozen columns and unaffected days.
+  WorkLogData._({required this.columns, required this.days});
 
   factory WorkLogData.empty() =>
       WorkLogData(columns: defaultColumns, days: const {});
@@ -115,6 +108,23 @@ class WorkLogData {
   final List<WorkLogColumn> columns;
   // Empty dates are derived by the UI, so daily cards also appear after offline use.
   final Map<String, List<WorkLogItem>> days;
+
+  WorkLogData _withColumns(List<WorkLogColumn> next) =>
+      WorkLogData._(columns: List.unmodifiable(next), days: days);
+
+  /// Replace only the changed days. An empty list removes the date.
+  WorkLogData withDayChanges(Map<String, List<WorkLogItem>> changes) {
+    if (changes.isEmpty) return this;
+    final next = {...days};
+    for (final entry in changes.entries) {
+      if (entry.value.isEmpty) {
+        next.remove(entry.key);
+      } else {
+        next[entry.key] = List.unmodifiable(entry.value);
+      }
+    }
+    return WorkLogData._(columns: columns, days: Map.unmodifiable(next));
+  }
 
   WorkLogData addColumn(WorkLogColumn column) {
     if (columns.any(
@@ -127,7 +137,8 @@ class WorkLogData {
     final otherIsLast =
         next.isNotEmpty && (next.last.id == 'other' || next.last.name == '其他');
     next.insert(otherIsLast ? next.length - 1 : next.length, column);
-    return WorkLogData(columns: next, days: days);
+    if (column.id == 'skill') return WorkLogData(columns: next, days: days);
+    return _withColumns(next);
   }
 
   WorkLogData renameColumn(String id, String name) {
@@ -140,11 +151,10 @@ class WorkLogData {
     )) {
       throw StateError('栏目名称已存在');
     }
-    return WorkLogData(
-      columns: columns
+    return _withColumns(
+      columns
           .map((c) => c.id == id ? WorkLogColumn(id: id, name: trimmed) : c)
           .toList(),
-      days: days,
     );
   }
 
@@ -152,22 +162,16 @@ class WorkLogData {
     final column = columns.firstWhere((c) => c.id == id);
     if (column.isFixed) throw StateError('固定栏目不可删除');
     final other = columns.firstWhere((c) => c.id == 'other' || c.name == '其他');
-    return WorkLogData(
-      columns: columns.where((c) => c.id != id).toList(),
-      days: {
-        for (final day in days.entries)
-          day.key: [
-            for (final item in day.value)
-              item.columnId == id
-                  ? WorkLogItem(
-                      id: item.id,
-                      columnId: other.id,
-                      text: item.text,
-                    )
-                  : item,
-          ],
-      },
-    );
+    final changes = <String, List<WorkLogItem>>{};
+    for (final day in days.entries) {
+      if (!day.value.any((item) => item.columnId == id)) continue;
+      changes[day.key] = [
+        for (final item in day.value)
+          item.columnId == id ? item.withColumn(other.id) : item,
+      ];
+    }
+    final next = columns.where((c) => c.id != id).toList();
+    return withDayChanges(changes)._withColumns(next);
   }
 
   WorkLogData moveColumn(String id, String? beforeId) {
@@ -177,7 +181,7 @@ class WorkLogData {
     final moving = next.removeAt(index);
     final target = next.indexWhere((c) => c.id == beforeId);
     next.insert(target < 0 ? next.length : target, moving);
-    return WorkLogData(columns: next, days: days);
+    return _withColumns(next);
   }
 
   WorkLogData saveItem(String day, WorkLogItem item) {
@@ -189,18 +193,12 @@ class WorkLogData {
     } else {
       items[index] = item;
     }
-    return WorkLogData(columns: columns, days: {...days, day: items});
+    return withDayChanges({day: items});
   }
 
   WorkLogData removeItem(String day, String id) {
-    final next = {...days};
     final items = [...?days[day]]..removeWhere((e) => e.id == id);
-    if (items.isEmpty) {
-      next.remove(day);
-    } else {
-      next[day] = items;
-    }
-    return WorkLogData(columns: columns, days: next);
+    return withDayChanges({day: items});
   }
 
   Map<String, dynamic> toJson() => {

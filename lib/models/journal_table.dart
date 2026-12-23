@@ -65,6 +65,21 @@ class JournalTableData {
   });
   String get plainText => rows.map((r) => r.cells.join(' ')).join('\n');
 
+  // Whole-document operations transform every cell. Rebuild each row once.
+  JournalTableData mapCells(String Function(String) transform) =>
+      JournalTableData(
+        id: id,
+        columns: columns,
+        headerBold: headerBold,
+        rows: [
+          for (final row in rows)
+            JournalTableRow(
+              id: row.id,
+              cells: row.cells.map(transform).toList(),
+            ),
+        ],
+      );
+
   JournalTableData edit(String rowId, int column, String text) =>
       JournalTableData(
         id: id,

@@ -105,11 +105,7 @@ class _ProjectUpdateEditorPageState extends State<ProjectUpdateEditorPage> {
           legacyNote ??
           (current != null &&
                   current.items.isEmpty &&
-                  (current.content.trim().isNotEmpty ||
-                      (current.note?.document.any(
-                            (op) => op['insert'] is Map,
-                          ) ??
-                          false))
+                  projectUpdateHasContent(current)
               ? current.note ??
                     JournalEntry(
                       id: const Uuid().v4(),
@@ -856,16 +852,8 @@ class _ProjectUpdateEditorPageState extends State<ProjectUpdateEditorPage> {
   Widget _group(
     ProjectModule module,
     ProjectModule? child,
-    List<ProjectUpdateItem> items,
+    List<ProjectUpdateItem> entries,
   ) {
-    final entries = items
-        .where(
-          (i) =>
-              i.moduleId == module.id &&
-              i.childId == child?.id &&
-              projectUpdateItemHasContent(i),
-        )
-        .toList();
     final numberMeasure = TextPainter(
       text: TextSpan(
         text: '${entries.length}.',
@@ -1056,6 +1044,11 @@ class _ProjectUpdateEditorPageState extends State<ProjectUpdateEditorPage> {
     final project = _project;
     final update = project.updates.where((u) => u.id == _id).firstOrNull;
     final items = update?.items ?? const <ProjectUpdateItem>[];
+    final groups = groupProjectUpdateItems(items);
+    final legacyContent =
+        update != null && items.isEmpty && projectUpdateHasContent(update)
+        ? update.content
+        : null;
     final wordCount = items.isEmpty
         ? (update == null ? 0 : projectUpdateNote(project, update).wordCount)
         : items.fold<int>(0, (count, item) => count + item.note.wordCount);
@@ -1182,13 +1175,7 @@ class _ProjectUpdateEditorPageState extends State<ProjectUpdateEditorPage> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                if (update != null &&
-                    items.isEmpty &&
-                    (update.content.trim().isNotEmpty ||
-                        (update.note?.document.any(
-                              (op) => op['insert'] is Map,
-                            ) ??
-                            false)))
+                if (update != null && legacyContent != null)
                   Material(
                     color: Colors.white,
                     child: InkWell(
@@ -1196,9 +1183,9 @@ class _ProjectUpdateEditorPageState extends State<ProjectUpdateEditorPage> {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         child: Text(
-                          update.content.trim().isEmpty
+                          legacyContent.trim().isEmpty
                               ? '查看原有内容'
-                              : update.content,
+                              : legacyContent,
                           style: const TextStyle(fontSize: 14, height: 1.5),
                         ),
                       ),
@@ -1233,12 +1220,7 @@ class _ProjectUpdateEditorPageState extends State<ProjectUpdateEditorPage> {
                       color: AppColors.surface,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
-                        color:
-                            items.any(
-                              (item) =>
-                                  item.moduleId == module.id &&
-                                  projectUpdateItemHasContent(item),
-                            )
+                        color: groups.containsKey(module.id)
                             ? const Color(0xFFDDDFE3)
                             : AppColors.divider,
                       ),
@@ -1246,7 +1228,11 @@ class _ProjectUpdateEditorPageState extends State<ProjectUpdateEditorPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _group(module, null, items),
+                        _group(
+                          module,
+                          null,
+                          groups[module.id]?[null] ?? const [],
+                        ),
                         AnimatedSize(
                           duration: const Duration(milliseconds: 180),
                           curve: Curves.easeInOut,
@@ -1260,7 +1246,12 @@ class _ProjectUpdateEditorPageState extends State<ProjectUpdateEditorPage> {
                                         height: 16,
                                         color: AppColors.divider,
                                       ),
-                                      _group(module, child, items),
+                                      _group(
+                                        module,
+                                        child,
+                                        groups[module.id]?[child.id] ??
+                                            const [],
+                                      ),
                                     ],
                                   ],
                                 ),

@@ -15,28 +15,37 @@ typedef _UpdateGroup = ({
 });
 
 bool projectUpdateItemHasContent(ProjectUpdateItem item) =>
-    item.note.title.trim().isNotEmpty ||
-    item.note.content.trim().isNotEmpty ||
-    item.note.document.any((operation) => operation['insert'] is Map);
+    item.note.title.trim().isNotEmpty || item.note.hasBodyContent;
 
 bool projectUpdateHasContent(ProjectUpdate update) => update.items.isNotEmpty
     ? update.items.any(projectUpdateItemHasContent)
-    : update.content.trim().isNotEmpty ||
-          (update.note?.document.any((op) => op['insert'] is Map) ?? false);
+    : update.note?.hasBodyContent ?? update.content.trim().isNotEmpty;
+
+// Direct items use the null child key. Keep insertion order inside each
+// group and let the current module configuration determine display order.
+Map<String, Map<String?, List<ProjectUpdateItem>>> groupProjectUpdateItems(
+  Iterable<ProjectUpdateItem> items,
+) {
+  final groups = <String, Map<String?, List<ProjectUpdateItem>>>{};
+  for (final item in items.where(projectUpdateItemHasContent)) {
+    final module = groups[item.moduleId] ??= {};
+    (module[item.childId] ??= []).add(item);
+  }
+  return groups;
+}
 
 Iterable<_UpdateGroup> _updateGroups(
   UpdateProject project,
   ProjectUpdate update,
 ) sync* {
-  final byGroup = <(String, String?), List<ProjectUpdateItem>>{};
-  for (final item in update.items.where(projectUpdateItemHasContent)) {
-    (byGroup[(item.moduleId, item.childId)] ??= []).add(item);
-  }
+  final byModule = groupProjectUpdateItems(update.items);
   for (final module in project.modules) {
-    final direct = byGroup[(module.id, null)] ?? const <ProjectUpdateItem>[];
+    final byChild = byModule[module.id];
+    if (byChild == null) continue;
+    final direct = byChild[null] ?? const <ProjectUpdateItem>[];
     final children = <_UpdateGroup>[
       for (final child in module.children)
-        if (byGroup[(module.id, child.id)] case final items?)
+        if (byChild[child.id] case final items?)
           (module: module, child: child, items: items),
     ];
     if (direct.isEmpty && children.isEmpty) continue;

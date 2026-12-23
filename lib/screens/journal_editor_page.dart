@@ -450,9 +450,8 @@ class JournalEditorState extends State<_JournalEditorView>
     if (widget.entry == null &&
         !_provider.hasJournalEntry(_id) &&
         entry.title.trim().isEmpty &&
-        entry.content.trim().isEmpty &&
         entry.tags.isEmpty &&
-        !_editor.document.toDelta().toJson().any((op) => op['insert'] is Map)) {
+        !entry.hasBodyContent) {
       return true;
     }
     try {

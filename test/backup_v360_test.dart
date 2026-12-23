@@ -52,13 +52,15 @@ void main() {
             .setMockMethodCallHandler(channel, null),
       );
       final p = AppProvider();
-      await t.runAsync(() => p.ready);
-      await t.pump();
+      await p.ready;
+      await t.pump(const Duration(milliseconds: 700));
+      expect(snapshots, isEmpty);
       fail = false;
       await t.pump(const Duration(seconds: 1));
       await t.pump();
+      expect(snapshots, hasLength(1));
       p.addNormalTask('完整备份');
-      await t.pump();
+      await t.pump(const Duration(milliseconds: 700));
       expect(jsonDecode(snapshots.last), jsonDecode(p.exportData()));
       expect(
         (jsonDecode(snapshots.last) as Map).keys,

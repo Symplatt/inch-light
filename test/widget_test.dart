@@ -108,6 +108,8 @@ void main() {
       final provider = AppProvider();
       await provider.ready;
       addTearDown(provider.dispose);
+      final initial = jsonDecode(provider.exportData()) as Map;
+      expect(initial['preferences']['hidden_todo_collections'], isEmpty);
       final oldTask = {
         'id': 'old',
         'title': '旧事项',
@@ -117,10 +119,31 @@ void main() {
       expect(
         await provider.importData(
           jsonEncode({
+            'daily_tasks': [
+              {'id': 'legacy-daily', 'title': '打卡'},
+            ],
             'normal_tasks': [oldTask],
             'collections': [],
           }),
         ),
+        isTrue,
+      );
+      expect(provider.dailyTasks.single.type, TaskType.daily);
+      provider.toggleTaskCompletion(provider.dailyTasks.single);
+      provider.addCollection('合集');
+      final allVisible = provider.exportData();
+      await provider.setVisibleTodoCollections({});
+      final reloaded = AppProvider();
+      await reloaded.ready;
+      expect(reloaded.dailyTasks.single.isCompleted, isTrue);
+      expect(
+        reloaded.isTodoCollectionVisible(provider.collections.single.id),
+        isFalse,
+      );
+      reloaded.dispose();
+      expect(await provider.importData(allVisible), isTrue);
+      expect(
+        provider.isTodoCollectionVisible(provider.collections.single.id),
         isTrue,
       );
       expect(provider.normalTasks.single.isPinned, isTrue);

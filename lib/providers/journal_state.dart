@@ -1,7 +1,19 @@
 part of 'app_provider.dart';
 
-String _encodeJournalEntries(List<JournalEntry> entries) =>
-    jsonEncode(entries.map((entry) => entry.toJson()).toList());
+String _encodeJournalEntries(List<JournalEntry> entries) => jsonEncode(entries);
+
+bool _needsBackgroundEncoding(List<JournalEntry> entries) {
+  var characters = 0;
+  for (final entry in entries) {
+    for (final op in entry.document) {
+      final insert = op['insert'];
+      if (insert is! String) continue;
+      characters += insert.length;
+      if (characters >= 8000) return true;
+    }
+  }
+  return false;
+}
 
 mixin _JournalState on _ProviderState {
   List<JournalEntry>? _sortedJournalEntries;
@@ -49,14 +61,17 @@ mixin _JournalState on _ProviderState {
         .where((item) => _recoverable(item.deletedAt))
         .toList();
     final next = List<JournalEntry>.from(_journalEntries);
+    final existingIds = {for (final entry in next) entry.id};
+    final collectionIds = {
+      for (final collection in _journalCollections) collection.id,
+    };
     final added = <String>{};
     for (final item in restoring) {
-      if (next.any((e) => e.id == item.entry.id)) continue;
       final entry = item.entry;
+      if (!existingIds.add(entry.id)) continue;
       added.add(entry.id);
       next.add(
-        entry.collectionId == null ||
-                _journalCollections.any((c) => c.id == entry.collectionId)
+        entry.collectionId == null || collectionIds.contains(entry.collectionId)
             ? entry
             : entry.copyWith(collectionId: null, move: true),
       );
@@ -158,10 +173,7 @@ mixin _JournalState on _ProviderState {
     List<JournalCollection> entries,
   ) async {
     final prefs = await SharedPreferences.getInstance();
-    if (!await prefs.setString(
-      'journal_collections',
-      jsonEncode(entries.map((e) => e.toJson()).toList()),
-    )) {
+    if (!await prefs.setString('journal_collections', jsonEncode(entries))) {
       throw StateError('合集保存失败');
     }
     _journalCollections
@@ -179,6 +191,23 @@ mixin _JournalState on _ProviderState {
       _sortedJournalCollections = null;
     }
     _notifyIfActive();
+  }
+
+  // Aggregate in storage order so opening statistics never sorts notes or
+  // generates phonetic keys for titles that won't be displayed.
+  ({int entries, int collections, int words, int tags}) get journalStatistics {
+    var words = 0;
+    final tags = <String>{};
+    for (final entry in _journalEntries) {
+      words += entry.wordCount;
+      tags.addAll(entry.tags);
+    }
+    return (
+      entries: _journalEntries.length,
+      collections: _journalCollections.length,
+      words: words,
+      tags: tags.length,
+    );
   }
 
   int journalEntryCount(String? collectionId) {
@@ -250,23 +279,20 @@ mixin _JournalState on _ProviderState {
         !_journalCollections.any((c) => c.id == collectionId)) {
       throw StateError('合集不存在');
     }
-    final before = {for (final entry in _journalEntries) entry.id: entry};
+    final before = <String, JournalEntry>{};
+    final next = List<JournalEntry>.of(_journalEntries);
+    for (var i = 0; i < next.length; i++) {
+      final entry = next[i];
+      if (!ids.contains(entry.id)) continue;
+      before[entry.id] = entry;
+      next[i] = entry.copyWith(collectionId: collectionId, move: true);
+    }
     try {
-      await _persistJournal(
-        _journalEntries
-            .map(
-              (entry) => ids.contains(entry.id)
-                  ? entry.copyWith(collectionId: collectionId, move: true)
-                  : entry,
-            )
-            .toList(),
-      );
+      await _persistJournal(next);
     } catch (_) {
       for (var i = 0; i < _journalEntries.length; i++) {
-        final entry = _journalEntries[i];
-        if (ids.contains(entry.id) && before.containsKey(entry.id)) {
-          _journalEntries[i] = before[entry.id]!;
-        }
+        final original = before[_journalEntries[i].id];
+        if (original != null) _journalEntries[i] = original;
       }
       _notifyJournalEntriesChanged();
       rethrow;
@@ -275,41 +301,33 @@ mixin _JournalState on _ProviderState {
 
   Future<void> removeJournalEntries(Set<String> ids) async {
     await ready;
-    final before = List<JournalEntry>.from(_journalEntries);
+    final removed = <JournalEntry>[];
+    final next = <JournalEntry>[];
+    for (final entry in _journalEntries) {
+      (ids.contains(entry.id) ? removed : next).add(entry);
+    }
     try {
-      await _persistJournal(
-        _journalEntries.where((e) => !ids.contains(e.id)).toList(),
-      );
+      await _persistJournal(next);
     } catch (_) {
-      for (final entry in before.where((e) => ids.contains(e.id))) {
-        if (!_journalEntries.any((e) => e.id == entry.id)) {
-          _journalEntries.add(entry);
-        }
+      final existingIds = {for (final entry in _journalEntries) entry.id};
+      for (final entry in removed) {
+        if (existingIds.add(entry.id)) _journalEntries.add(entry);
       }
       _notifyJournalEntriesChanged();
       rethrow;
     }
   }
 
-  Future<void> _persistJournal(List<JournalEntry> entries) {
-    // Serialize snapshots so rapid edits cannot overwrite a newer save.
-    final snapshot = List<JournalEntry>.of(entries);
-    var characters = 0;
-    for (final entry in snapshot) {
-      for (final op in entry.document) {
-        final insert = op['insert'];
-        if (insert is String) characters += insert.length;
-      }
-      if (characters >= 8000) break;
-    }
-    // Large saves must not block typing on the UI isolate. Capture the list
-    // before enqueueing and retain the existing write order and error path.
+  // Callers hand off a fresh list to the write queue. Keep the live list
+  // separate so later edits and rollbacks cannot change a queued snapshot.
+  Future<void> _persistJournal(List<JournalEntry> snapshot) {
+    final encodeInBackground = _needsBackgroundEncoding(snapshot);
     final recent = jsonEncode(
       _recentlyDeleted.values
           .where((item) => _recoverable(item.deletedAt))
           .map(
             (item) => {
-              'entry': item.entry.toJson(),
+              'entry': item.entry,
               'deletedAt': item.deletedAt.toIso8601String(),
             },
           )
@@ -317,10 +335,10 @@ mixin _JournalState on _ProviderState {
     );
     _journalEntries
       ..clear()
-      ..addAll(entries);
+      ..addAll(snapshot);
     _notifyJournalEntriesChanged();
     return _journalWrite.run(() async {
-      final encoded = characters >= 8000
+      final encoded = encodeInBackground
           ? await compute(_encodeJournalEntries, snapshot)
           : _encodeJournalEntries(snapshot);
       final prefs = await SharedPreferences.getInstance();

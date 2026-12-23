@@ -179,9 +179,10 @@ class _WorkLogPageState extends State<WorkLogPage> with WidgetsBindingObserver {
     var changed = 0;
     try {
       await context.read<AppProvider>().updateWorkLog((data) {
-        var next = data;
         final day = workLogDateKey(_day);
-        for (final item in data.days[day] ?? const <WorkLogItem>[]) {
+        final items = [...?data.days[day]];
+        for (var index = 0; index < items.length; index++) {
+          final item = items[index];
           var text = item.text;
           for (final operation in [
             JournalOperation.normalizeSpaces,
@@ -197,13 +198,14 @@ class _WorkLogPageState extends State<WorkLogPage> with WidgetsBindingObserver {
               .join('\n')
               .trimRight();
           if (text.trim().isEmpty || text == item.text) continue;
-          next = next.saveItem(
-            day,
-            WorkLogItem(id: item.id, columnId: item.columnId, text: text),
+          items[index] = WorkLogItem(
+            id: item.id,
+            columnId: item.columnId,
+            text: text,
           );
           changed++;
         }
-        return next;
+        return changed == 0 ? data : data.withDayChanges({day: items});
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -230,7 +232,7 @@ class _WorkLogPageState extends State<WorkLogPage> with WidgetsBindingObserver {
       title: OutlinedButton(
         onPressed: _pickDate,
         style: OutlinedButton.styleFrom(
-                overlayColor: Colors.transparent,
+          overlayColor: Colors.transparent,
           foregroundColor: AppColors.textDark,
           backgroundColor: AppColors.surface,
           side: const BorderSide(color: Color(0xFFE7E8EB)),

@@ -14,110 +14,7 @@ class UsageStatisticsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppProvider>();
-    final tasks = [...app.dailyTasks, ...app.normalTasks];
-    final completedTasks = tasks.where((item) => item.isCompleted).length;
-    final notes = app.journalEntries;
-    final dishes = app.meals.menus.expand((menu) => menu.dishes).toList();
-    final logs = app.workLog.days.values.expand((items) => items).toList();
-    final projects = app.projectUpdates.projects;
-    final updates = projects.expand((project) => project.updates).toList();
-    final modules = projects.expand((project) => project.modules).toList();
-    final lastItems = app.lastTime.items;
-    final peers = app.academicPeers.peers;
-    final restaurantLists = app.restaurants.lists;
-    final restaurants = restaurantLists
-        .expand((list) => list.restaurants)
-        .toList();
-    // These are current stored records, not lifetime activity counters. No new
-    // telemetry or persistence is needed, so importing/deleting data stays exact.
-    final toolSections = sortedByJournalName<_StatisticsSection>([
-      _StatisticsSection('吃什么', [
-        ('菜单', '${app.meals.menus.length}'),
-        ('菜品', '${dishes.length}'),
-        (
-          '食用记录',
-          '${dishes.fold<int>(0, (sum, dish) => sum + dish.eaten.length)}',
-        ),
-      ]),
-      _StatisticsSection('工作日志', [
-        (
-          '有内容的天数',
-          '${app.workLog.days.values.where((items) => items.isNotEmpty).length}',
-        ),
-        ('事项', '${logs.length}'),
-        for (final column in app.workLog.columns)
-          (
-            column.name,
-            '${logs.where((item) => item.columnId == column.id).length}',
-          ),
-      ]),
-      _StatisticsSection('歪脖扣腚', [
-        ('项目', '${projects.length}'),
-        ('更新记录', '${updates.length}'),
-        ('已完成更新', '${updates.where((update) => update.completed).length}'),
-        ('模块', '${modules.length}'),
-        (
-          '子模块',
-          '${modules.fold<int>(0, (sum, module) => sum + module.children.length)}',
-        ),
-        (
-          '分组事项',
-          '${updates.fold<int>(0, (sum, update) => sum + update.items.length)}',
-        ),
-      ]),
-      _StatisticsSection('上一次', [
-        ('事项', '${lastItems.length}'),
-        ('已设周期', '${lastItems.where((item) => item.period != null).length}'),
-        for (final category in lastTimeCategories)
-          (
-            category,
-            '${lastItems.where((item) => item.category == category).length}',
-          ),
-      ]),
-      _StatisticsSection('我的同门', [
-        ('人数', '${peers.length}'),
-        for (final degree in academicDegrees)
-          (
-            degree,
-            '${peers.where((peer) => peer.profile.degree == degree).length}',
-          ),
-      ]),
-      _StatisticsSection('盘飧记', [
-        ('名单', '${restaurantLists.length}'),
-        ('饭店', '${restaurants.length}'),
-        (
-          '菜品',
-          '${restaurants.fold<int>(0, (sum, restaurant) => sum + restaurant.dishes.length)}',
-        ),
-      ]),
-    ], (section) => section.title);
-    final sections = [
-      _StatisticsSection('待办', [
-        ('事项', '${tasks.length}'),
-        ('日常事项', '${app.dailyTasks.length}'),
-        ('普通事项', '${app.normalTasks.length}'),
-        ('已完成', '$completedTasks'),
-        ('未完成', '${tasks.length - completedTasks}'),
-        (
-          '当前完成率',
-          tasks.isEmpty
-              ? '—'
-              : '${(completedTasks * 100 / tasks.length).toStringAsFixed(1)}%',
-        ),
-        ('合集', '${app.collections.length}'),
-      ]),
-      _StatisticsSection('记录', [
-        ('笔记', '${notes.length}'),
-        ('合集', '${app.journalCollections.length}'),
-        ('正文字数', '${notes.fold<int>(0, (sum, note) => sum + note.wordCount)}'),
-        ('标签种数', '${notes.expand((note) => note.tags).toSet().length}'),
-      ]),
-      _StatisticsSection('时历', [
-        ('倒计时', '${app.countdowns.length}'),
-        ('周期事项', '${app.cycleTasks.length}'),
-      ]),
-      ...toolSections,
-    ];
+    final sections = _statistics(app);
     return Scaffold(
       backgroundColor: const Color(0xFFF7F7F7),
       appBar: AppBar(
@@ -145,6 +42,135 @@ class _StatisticsSection {
 
   final String title;
   final List<(String, String)> values;
+}
+
+Map<String, int> _countsBy<T>(Iterable<T> items, String Function(T) keyOf) {
+  final counts = <String, int>{};
+  for (final item in items) {
+    final key = keyOf(item);
+    counts[key] = (counts[key] ?? 0) + 1;
+  }
+  return counts;
+}
+
+// Derive totals from the current data. No persisted counters to migrate or
+// synchronize when the user imports a backup, deletes or restores items.
+List<_StatisticsSection> _statistics(AppProvider app) {
+  final total = app.dailyTasks.length + app.normalTasks.length;
+  final completed = app.dailyTasks
+      .followedBy(app.normalTasks)
+      .where((item) => item.isCompleted)
+      .length;
+  final notes = app.journalStatistics;
+  final lastItems = app.lastTime.items;
+  final categories = _countsBy(lastItems, (item) => item.category);
+  final peers = app.academicPeers.peers;
+  final degrees = _countsBy(peers, (peer) => peer.profile.degree);
+
+  final menus = app.meals.menus;
+  var dishes = 0;
+  var eaten = 0;
+  for (final menu in menus) {
+    dishes += menu.dishes.length;
+    for (final dish in menu.dishes) {
+      eaten += dish.eaten.length;
+    }
+  }
+
+  final logs = app.workLog.days.values;
+  final columns = _countsBy(logs.expand((day) => day), (item) => item.columnId);
+  final lists = app.restaurants.lists;
+  var restaurants = 0;
+  var recommendations = 0;
+  for (final list in lists) {
+    restaurants += list.restaurants.length;
+    for (final restaurant in list.restaurants) {
+      recommendations += restaurant.dishes.length;
+    }
+  }
+
+  final toolSections = sortedByJournalName<_StatisticsSection>([
+    _StatisticsSection('吃什么', [
+      ('菜单', '${menus.length}'),
+      ('菜品', '$dishes'),
+      ('食用记录', '$eaten'),
+    ]),
+    _StatisticsSection('工作日志', [
+      ('有内容的天数', '${logs.where((day) => day.isNotEmpty).length}'),
+      ('事项', '${logs.fold<int>(0, (sum, day) => sum + day.length)}'),
+      for (final column in app.workLog.columns)
+        (column.name, '${columns[column.id] ?? 0}'),
+    ]),
+    _projectStatistics(app),
+    _StatisticsSection('上一次', [
+      ('事项', '${lastItems.length}'),
+      ('已设周期', '${lastItems.where((item) => item.period != null).length}'),
+      for (final category in lastTimeCategories)
+        (category, '${categories[category] ?? 0}'),
+    ]),
+    _StatisticsSection('我的同门', [
+      ('人数', '${peers.length}'),
+      for (final degree in academicDegrees) (degree, '${degrees[degree] ?? 0}'),
+    ]),
+    _StatisticsSection('盘飧记', [
+      ('名单', '${lists.length}'),
+      ('饭店', '$restaurants'),
+      ('菜品', '$recommendations'),
+    ]),
+  ], (section) => section.title);
+  return [
+    _StatisticsSection('待办', [
+      ('事项', '$total'),
+      ('日常事项', '${app.dailyTasks.length}'),
+      ('普通事项', '${app.normalTasks.length}'),
+      ('已完成', '$completed'),
+      ('未完成', '${total - completed}'),
+      (
+        '当前完成率',
+        total == 0 ? '—' : '${(completed * 100 / total).toStringAsFixed(1)}%',
+      ),
+      ('合集', '${app.collections.length}'),
+    ]),
+    _StatisticsSection('记录', [
+      ('笔记', '${notes.entries}'),
+      ('合集', '${notes.collections}'),
+      ('正文字数', '${notes.words}'),
+      ('标签种数', '${notes.tags}'),
+    ]),
+    _StatisticsSection('时历', [
+      ('倒计时', '${app.countdownCount}'),
+      ('周期事项', '${app.cycleTasks.length}'),
+    ]),
+    ...toolSections,
+  ];
+}
+
+_StatisticsSection _projectStatistics(AppProvider app) {
+  final projects = app.projectUpdates.projects;
+  var updates = 0;
+  var completed = 0;
+  var modules = 0;
+  var children = 0;
+  var items = 0;
+  for (final project in projects) {
+    updates += project.updates.length;
+    modules += project.modules.length;
+    for (final update in project.updates) {
+      if (update.completed) completed++;
+      items += update.items.length;
+    }
+    for (final module in project.modules) {
+      children += module.children.length;
+    }
+  }
+  return _StatisticsSection('歪脖扣腚', [
+    ('项目', '${projects.length}'),
+    ('更新记录', '$updates'),
+    ('已完成更新', '$completed'),
+    ('模块', '$modules'),
+    ('子模块', '$children'),
+    ('分组事项', '$items'),
+  ]);
 }
 
 class _StatisticsCard extends StatelessWidget {

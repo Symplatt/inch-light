@@ -2,7 +2,7 @@
 
 在 Android 手机上管理待办、写笔记、查看倒计时。数据保存在本机。
 
-**3.28.0** · 构建 185 · [下载 ARM64 安装包](https://github.com/Symplatt/inch-light/releases/latest) · [更新日志](CHANGELOG.md)
+**3.28.1** · 构建 186 · [下载 ARM64 安装包](https://github.com/Symplatt/inch-light/releases/latest) · [更新日志](CHANGELOG.md)
 
 [安装](#安装) · [待办](#待办) · [记录](#记录) · [时历](#时历) · [工具](#工具) · [设置](#设置) · [备份与恢复](#备份与恢复) · [开发](#开发)
 
@@ -95,7 +95,7 @@
 
 | 操作 | 作用 |
 | --- | --- |
-| 标点管理、空格管理、清除空行 | 整理标点、中英文间距和空白行 |
+| 标点管理、空格管理、清除空行 | 整理标点、中英文间距和空白行。空格管理只清理标题首尾的空白，保留标题中间的空格 |
 | 标题升级或降级、取消加粗 | 调整标题层级，或去掉显式加粗 |
 | 首字母大写 | 处理英文首字母，保留行内代码 |
 | 打乱无序列表 | 随机调整条目顺序 |
@@ -258,7 +258,7 @@
 - **粘贴导入**　读取剪贴板中的完整 JSON 备份。
 - **确认恢复**　读取后会弹窗确认，取消不会更改数据。
 
-完整备份包括各模块数据、隐藏合集、排序、连携操作、页面与图片样式及工具偏好。旧备份缺少的工具数据和设置会保留当前值。
+完整备份包括各模块数据、隐藏合集、排序、连携操作、页面与图片样式及工具偏好。备份时若所有待办合集都可见，恢复时也会全部显示。旧备份缺少的工具数据和设置会保留当前值。
 
 ## 开发
 
@@ -280,13 +280,14 @@ flutter build apk --release --target-platform android-arm64 --split-per-abi
 | [screens](lib/screens/) · [widgets](lib/widgets/) | 页面与复用控件 |
 | [models](lib/models/) | 数据模型、JSON 读写和主模块标识 |
 | [providers](lib/providers/) | AppProvider 与待办、时历、记录、工具状态 |
+| [backup_state.dart](lib/providers/backup_state.dart) | 完整备份、分区恢复与 Android 自动备份同步 |
 | [tool_catalog.dart](lib/screens/tool_catalog.dart) | 工具注册、图标与页面入口 |
 | [backup_preferences.dart](lib/utils/backup_preferences.dart) | 备份设置的键名与类型 |
 | [platform_channels.dart](lib/utils/platform_channels.dart) | Flutter 与 Android 的通信通道 |
 
 新增工具时，在 `AppTool` 登记稳定 ID、名称、图标和页面构造函数。保留已有 ID，以便识别旧设置。
 
-新增持久化数据时，同时接入启动加载、备份导出和恢复。待办与时历共用写入队列，记录和各工具独立写入。
+新增持久化数据时，同时接入启动加载、备份导出和恢复。待办与时历共用写入队列，日常编辑只编码受影响的数据分区。记录和各工具独立写入。
 
 ### 维护参考
 

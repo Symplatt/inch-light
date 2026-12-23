@@ -22,8 +22,10 @@ const _stringKeys = {
   'journal_image_style',
 };
 
+const _preferenceKeys = {..._boolKeys, ..._listKeys, ..._stringKeys};
+
 Map<String, dynamic> backupPreferences(SharedPreferences prefs) => {
-  for (final key in {..._boolKeys, ..._listKeys, ..._stringKeys})
+  for (final key in _preferenceKeys)
     if (prefs.containsKey(key)) key: prefs.get(key),
 };
 
@@ -32,7 +34,7 @@ Map<String, dynamic>? parseBackupPreferences(dynamic raw) {
   if (raw == null) return null; // Older backups preserve current preferences.
   if (raw is! Map) throw const FormatException('Invalid backup preferences');
   final parsed = <String, dynamic>{};
-  for (final key in {..._boolKeys, ..._listKeys, ..._stringKeys}) {
+  for (final key in _preferenceKeys) {
     if (!raw.containsKey(key)) continue;
     final value = raw[key];
     if ((_boolKeys.contains(key) && value is! bool) ||

@@ -557,7 +557,15 @@ class _LastTimeListState extends State<_LastTimeList>
     _moving = null;
     _items = [...widget.items];
     _listKey = GlobalKey();
-    _rowKeys.removeWhere((id, _) => !_items.any((item) => item.id == id));
+    final ids = {for (final item in _items) item.id};
+    _rowKeys.removeWhere((id, _) => !ids.contains(id));
+  }
+
+  bool _sameOrder(List<LastTimeItem> items) {
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].id != widget.items[i].id) return false;
+    }
+    return true;
   }
 
   @override
@@ -565,38 +573,46 @@ class _LastTimeListState extends State<_LastTimeList>
     super.didUpdateWidget(oldWidget);
     final target = widget.items;
     if (oldWidget.category != widget.category ||
-        target.length != _items.length ||
-        target.any((item) => !_items.any((old) => old.id == item.id))) {
+        target.length != _items.length) {
       _replace();
       return;
     }
-    final changed = target.where((item) {
-      final old = _items.firstWhere((old) => old.id == item.id);
-      return old.lastDate != item.lastDate;
-    }).toList();
-    final sameOrder = List.generate(
-      target.length,
-      (i) => i,
-    ).every((i) => target[i].id == _items[i].id);
-    if (sameOrder) {
+    if (_sameOrder(_items)) {
       _items = [...target];
       return;
     }
-    if (_moving != null ||
-        changed.length != 1 ||
-        MediaQuery.disableAnimationsOf(context)) {
+    if (_moving != null || MediaQuery.disableAnimationsOf(context)) {
       _replace();
       return;
     }
-    final moved = changed.single;
-    final from = _items.indexWhere((item) => item.id == moved.id);
-    final to = target.indexWhere((item) => item.id == moved.id);
-    final remaining = [..._items]..removeAt(from);
-    final reordered = [...remaining]..insert(to, moved);
-    if (!List.generate(
-      target.length,
-      (i) => i,
-    ).every((i) => target[i].id == reordered[i].id)) {
+    // Only a single date reset can animate. A different set of IDs or
+    // multiple changed dates require rebuilding the list at its new order.
+    final oldIndices = {for (final (i, item) in _items.indexed) item.id: i};
+    int? from;
+    int? to;
+    for (final (i, item) in target.indexed) {
+      final index = oldIndices[item.id];
+      if (index == null) {
+        _replace();
+        return;
+      }
+      if (_items[index].lastDate == item.lastDate) continue;
+      if (from != null) {
+        _replace();
+        return;
+      }
+      from = index;
+      to = i;
+    }
+    if (from == null || to == null) {
+      _replace();
+      return;
+    }
+    final moved = target[to];
+    final reordered = [..._items]
+      ..removeAt(from)
+      ..insert(to, moved);
+    if (!_sameOrder(reordered)) {
       _replace();
       return;
     }

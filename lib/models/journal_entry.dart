@@ -51,6 +51,12 @@ class JournalEntry {
       .toSet()
       .toList();
 
+  // An embed (even an empty table) is content without decoding its cells.
+  bool get hasBodyContent => document.any((op) {
+    final insert = op['insert'];
+    return insert is Map || (insert is String && insert.trim().isNotEmpty);
+  });
+
   String get content => document
       .map((op) {
         final insert = op['insert'];

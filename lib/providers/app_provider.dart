@@ -23,54 +23,19 @@ import '../utils/schedule.dart';
 
 export '../utils/journal_sort.dart' show JournalSort;
 
+part 'backup_state.dart';
 part 'journal_state.dart';
 part 'provider_state.dart';
 part 'task_calendar_state.dart';
 part 'tool_state.dart';
 
 class AppProvider extends _ProviderState
-    with _TaskCalendarState, _JournalState, _ToolState, WidgetsBindingObserver {
-  bool _backupReady = false;
-  SharedPreferences? _preferences;
-  String? _backupSnapshot;
-  String? _backupDay;
-  Future<void> _backupWrite = Future.value();
-  Timer? _backupTimer;
-
-  @override
-  void notifyListeners() {
-    super.notifyListeners();
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
-    // Coalesce rapid edits after the input frame instead of encoding the entire
-    // library synchronously inside every listener notification.
-    _backupTimer?.cancel();
-    _backupTimer = Timer(const Duration(milliseconds: 700), _syncBackup);
-  }
-
-  void _syncBackup() {
-    if (!_backupReady ||
-        kIsWeb ||
-        defaultTargetPlatform != TargetPlatform.android) {
-      return;
-    }
-    final snapshot = exportData();
-    final day = DateTime.now().toIso8601String().split('T').first;
-    if (snapshot == _backupSnapshot && day == _backupDay) return;
-    _backupSnapshot = snapshot;
-    _backupDay = day;
-    // Serialize complete snapshots; the background job never reads partially saved sections.
-    _backupWrite = _backupWrite.then((_) async {
-      try {
-        await AppChannels.dataExport.invokeMethod<void>('syncBackup', {
-          'data': snapshot,
-        });
-      } catch (_) {
-        _backupSnapshot = null;
-        _backupDay = null;
-      }
-    });
-  }
-
+    with
+        _TaskCalendarState,
+        _JournalState,
+        _ToolState,
+        _BackupState,
+        WidgetsBindingObserver {
   Timer? _maintenanceTimer;
   AppModule _lastModule = AppModule.todo;
   String get lastModule => _lastModule.id;
@@ -79,9 +44,10 @@ class AppProvider extends _ProviderState
     final module = AppModule.fromId(value);
     if (module == null) return;
     await ready;
+    if (_disposed) return;
     _lastModule = module;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('last_module', value);
+    if (_preferences!.getString('last_module') == value) return;
+    await _preferences!.setString('last_module', value);
   }
 
   AppProvider({super.journalNow, super.now}) {
@@ -122,6 +88,7 @@ class AppProvider extends _ProviderState
     notifyListeners();
   }
 
+  @override
   void _loadPreferences(SharedPreferences prefs) {
     _hiddenTodoCollections =
         (prefs.getStringList('hidden_todo_collections') ?? []).toSet();
@@ -166,44 +133,33 @@ class AppProvider extends _ProviderState
       List<T> list,
       T Function(Map<String, dynamic>) parser,
     ) {
-      final jsonString = prefs.getString(key);
-      if (jsonString != null) {
-        try {
-          final List<dynamic> decoded = json.decode(jsonString);
-          list.clear();
-          for (var item in decoded) {
+      final raw = prefs.getString(key);
+      if (raw == null) return;
+      try {
+        final decoded = jsonDecode(raw) as List;
+        list.clear();
+        for (final item in decoded) {
+          try {
             list.add(parser(item as Map<String, dynamic>));
+          } catch (e) {
+            // A malformed row must not drop every valid record after it.
+            debugPrint('Error parsing item in $key: $e');
           }
-        } catch (e) {
-          debugPrint('Error parsing $key: $e');
         }
+      } catch (e) {
+        debugPrint('Error parsing $key: $e');
       }
     }
 
-    await prefs.remove('timer_tasks');
-    // Discard only the withdrawn backup build's cache; keep the live data.
-    await prefs.remove('local_backup_snapshot');
-    safeLoad('daily_tasks', _dailyTasks, (json) => TaskItem.fromJson(json));
-    safeLoad('normal_tasks', _normalTasks, (json) => TaskItem.fromJson(json));
-    safeLoad('cycle_tasks', _cycleTasks, (json) => CycleTask.fromJson(json));
-    safeLoad('journal_entries', _journalEntries, JournalEntry.fromJson);
-    try {
-      final recent =
-          jsonDecode(prefs.getString('journal_recently_deleted') ?? '[]')
-              as List;
-      for (final item in recent) {
-        final entry = JournalEntry.fromJson(
-          Map<String, dynamic>.from(item['entry'] as Map),
-        );
-        final deletedAt = DateTime.parse(item['deletedAt'] as String);
-        if (_recoverable(deletedAt) &&
-            !_journalEntries.any((e) => e.id == entry.id)) {
-          _recentlyDeleted[entry.id] = (entry: entry, deletedAt: deletedAt);
-        }
-      }
-    } catch (e) {
-      debugPrint('Error parsing recent journal deletions: $e');
+    // Obsolete preferences only need a platform write on the first upgrade.
+    for (final key in const ['timer_tasks', 'local_backup_snapshot']) {
+      if (prefs.containsKey(key)) await prefs.remove(key);
     }
+    safeLoad('daily_tasks', _dailyTasks, _dailyItem);
+    safeLoad('normal_tasks', _normalTasks, _normalItem);
+    safeLoad('cycle_tasks', _cycleTasks, CycleTask.fromJson);
+    safeLoad('journal_entries', _journalEntries, JournalEntry.fromJson);
+    _loadDeletedEntries(prefs.getString('journal_recently_deleted'));
     safeLoad(
       'journal_collections',
       _journalCollections,
@@ -213,20 +169,9 @@ class AppProvider extends _ProviderState
     _sortedJournalCollections = null;
     _sortedJournalEntries = null;
     _journalEntryCounts = null;
-    safeLoad(
-      'calendar_countdowns',
-      _countdowns,
-      (json) => CalendarCountdown.fromJson(json),
-    );
-    final collectionsJson = prefs.getString('collections_data');
-    if (collectionsJson != null) {
-      try {
-        final List<dynamic> list = json.decode(collectionsJson);
-        _collections = list.map((e) => TaskCollection.fromJson(e)).toList();
-      } catch (e) {
-        debugPrint('Error parsing collections: $e');
-      }
-    }
+    safeLoad('calendar_countdowns', _countdowns, CalendarCountdown.fromJson);
+    safeLoad('collections_data', _collections, TaskCollection.fromJson);
+    _calendarWindow = null;
     if (!prefs.containsKey('calendar_seen_alerts')) {
       _seenCalendarAlerts = calendarAlertIds;
       await prefs.setStringList(
@@ -234,169 +179,39 @@ class AppProvider extends _ProviderState
         _seenCalendarAlerts.toList(),
       );
     }
+    final time = now;
+    _lastMaintenanceDay = DateTime(time.year, time.month, time.day);
     await _checkAndResetDailyTasks();
   }
 
-  String exportData() {
-    final data = {
-      'journal_entries': _journalEntries.map((e) => e.toJson()).toList(),
-      'journal_collections': _journalCollections
-          .map((e) => e.toJson())
-          .toList(),
-      'calendar_countdowns': _countdowns.map((e) => e.toJson()).toList(),
-      'daily_tasks': _dailyTasks.map((e) => e.toJson()).toList(),
-      'normal_tasks': _normalTasks.map((e) => e.toJson()).toList(),
-      'cycle_tasks': _cycleTasks.map((e) => e.toJson()).toList(),
-      'collections': _collections.map((e) => e.toJson()).toList(),
-      'work_log': _workLog.toJson(),
-      'meal_menus': _meals.toJson(),
-      'project_updates': _projectUpdates.toJson(),
-      'academic_peers': _academicPeers.toJson(),
-      'last_time': _lastTime.toJson(),
-      'restaurant_records': _restaurants.toJson(),
-      if (_preferences != null) 'preferences': backupPreferences(_preferences!),
-    };
-    return jsonEncode(data);
-  }
-
-  Future<bool> importData(String jsonString) async {
+  void _loadDeletedEntries(String? raw) {
+    if (raw == null || raw == '[]') return;
     try {
-      final Map<String, dynamic> data = jsonDecode(jsonString.trim());
-      // Parse all sections first: malformed backups must never partially replace data.
-      List<T> parse<T>(
-        String key,
-        T Function(Map<String, dynamic>) parser,
-        List<T> fallback,
-      ) => data[key] == null
-          ? List<T>.from(fallback)
-          : (data[key] as List)
-                .map((e) => parser(Map<String, dynamic>.from(e)))
-                .toList();
-      if (![
-        'daily_tasks',
-        'normal_tasks',
-        'cycle_tasks',
-        'collections',
-        'calendar_countdowns',
-        'journal_entries',
-        'journal_collections',
-        'work_log',
-        'meal_menus',
-        'project_updates',
-        'academic_peers',
-        'last_time',
-        'restaurant_records',
-      ].any(data.containsKey)) {
-        return false;
+      final recent = jsonDecode(raw) as List;
+      final liveIds = {for (final entry in _journalEntries) entry.id};
+      for (final item in recent) {
+        try {
+          final deletedAt = DateTime.parse(item['deletedAt'] as String);
+          if (!_recoverable(deletedAt)) continue;
+          final data = item['entry'] as Map<String, dynamic>;
+          if (liveIds.contains(data['id'])) continue;
+          final entry = JournalEntry.fromJson(data);
+          _recentlyDeleted[entry.id] = (entry: entry, deletedAt: deletedAt);
+        } catch (e) {
+          // A single corrupt recovery copy must not hide later valid ones.
+          debugPrint('Error parsing deleted journal entry: $e');
+        }
       }
-      final meals = data.containsKey('meal_menus')
-          ? MealData.fromJson(Map<String, dynamic>.from(data['meal_menus']))
-          : null;
-      final projectUpdates = data.containsKey('project_updates')
-          ? ProjectUpdatesData.fromJson(
-              Map<String, dynamic>.from(data['project_updates']),
-            )
-          : null;
-      final academicPeers = data.containsKey('academic_peers')
-          ? AcademicPeersData.fromJson(
-              Map<String, dynamic>.from(data['academic_peers']),
-            )
-          : null;
-      final lastTime = data.containsKey('last_time')
-          ? LastTimeData.fromJson(Map<String, dynamic>.from(data['last_time']))
-          : null;
-      final restaurants = data.containsKey('restaurant_records')
-          ? RestaurantData.fromJson(
-              Map<String, dynamic>.from(data['restaurant_records']),
-            )
-          : null;
-      final preferences = parseBackupPreferences(data['preferences']);
-      final workLog = data.containsKey('work_log')
-          ? WorkLogData.fromJson(Map<String, dynamic>.from(data['work_log']))
-          : null;
-      final daily = parse('daily_tasks', TaskItem.fromJson, _dailyTasks);
-      final entries = parse(
-        'journal_entries',
-        JournalEntry.fromJson,
-        _journalEntries,
-      );
-      final journalCollections = parse(
-        'journal_collections',
-        JournalCollection.fromJson,
-        _journalCollections,
-      );
-      final normal = parse('normal_tasks', TaskItem.fromJson, _normalTasks);
-      final cycles = parse('cycle_tasks', CycleTask.fromJson, _cycleTasks);
-      final collections = parse(
-        'collections',
-        TaskCollection.fromJson,
-        _collections,
-      );
-      final countdowns = parse(
-        'calendar_countdowns',
-        CalendarCountdown.fromJson,
-        _countdowns,
-      );
-      if (preferences != null) {
-        final prefs = await SharedPreferences.getInstance();
-        await restoreBackupPreferences(prefs, preferences);
-        _loadPreferences(prefs);
-      }
-      _dailyTasks
-        ..clear()
-        ..addAll(daily);
-      _normalTasks
-        ..clear()
-        ..addAll(normal);
-      _cycleTasks
-        ..clear()
-        ..addAll(cycles);
-      _collections = collections;
-      _countdowns
-        ..clear()
-        ..addAll(countdowns);
-      _maintainData();
-      await _saveData();
-      if (data.containsKey('journal_entries')) {
-        _recentlyDeleted.clear();
-        await _persistJournal(entries);
-      }
-      if (data.containsKey('journal_collections')) {
-        await _persistJournalCollections(journalCollections);
-      }
-      if (meals != null) await updateMeals((_) => meals, clearRecovery: true);
-      if (projectUpdates != null) {
-        await updateProjectUpdates((_) => projectUpdates, clearRecovery: true);
-      }
-      if (academicPeers != null) {
-        await updateAcademicPeers((_) => academicPeers);
-      }
-      if (lastTime != null) await updateLastTime((_) => lastTime);
-      if (restaurants != null) await updateRestaurants((_) => restaurants);
-      if (workLog != null) {
-        await updateWorkLog((_) => workLog, rememberDeletions: false);
-      }
-      notifyListeners();
-      return true;
     } catch (e) {
-      debugPrint('Import failed: $e');
-      return false;
+      debugPrint('Error parsing recent journal deletions: $e');
     }
   }
 
   DateTime? _lastMaintenanceDay;
   Set<String> _lastCalendarAlertIds = {};
   void _maintainData() {
-    if (_disposed) return;
-    final toolRecoveredCount =
-        _recentMealDeletions.length + _recentProjectUpdateDeletions.length;
-    _recentMealDeletions.removeWhere((entry) => !_recoverable(entry.deletedAt));
-    _recentProjectUpdateDeletions.removeWhere(
-      (entry) => !_recoverable(entry.deletedAt),
-    );
-    final toolRecoveryChanged =
-        toolRecoveredCount !=
-        _recentMealDeletions.length + _recentProjectUpdateDeletions.length;
+    if (_disposed || !_backupReady || _restoring) return;
+    final toolRecoveryChanged = _expireToolDeletions();
     final recoveredCount = _recentlyDeleted.length;
     _recentlyDeleted.removeWhere((_, item) => !_recoverable(item.deletedAt));
     final now = _now();
@@ -406,37 +221,16 @@ class AppProvider extends _ProviderState
       _lastMaintenanceDay = day;
       _checkAndResetDailyTasks();
     }
-    final before = _normalTasks.length;
-    _normalTasks.removeWhere(
-      (t) =>
-          t.isCompleted &&
-          t.finishedAt != null &&
-          now.difference(t.finishedAt!) >= const Duration(days: 7),
-    );
-    final countdownCount = _countdowns.length;
-    _countdowns.removeWhere((task) => !task.deadline.isAfter(now));
-    bool changed =
-        before != _normalTasks.length || countdownCount != _countdowns.length;
-    bool cyclesChanged = false;
-    for (final task in _cycleTasks) {
-      if (!task.nextRunTime.isAfter(now)) {
-        task.nextRunTime = nextOccurrence(task.time, task.frequency, now);
-        cyclesChanged = true;
-      }
-    }
-    final collectionsChanged = _removeCompletedCollections();
-    final dataChanged = changed || cyclesChanged || collectionsChanged;
+    final dataChanged = _maintainTasks(now);
     final alerts = _calendarAlertIdsAt(now);
     final alertsChanged = !setEquals(alerts, _lastCalendarAlertIds);
     _lastCalendarAlertIds = alerts;
-    if (dataChanged) _saveData();
     if (dataChanged ||
         alertsChanged ||
         recoveredCount != _recentlyDeleted.length ||
         toolRecoveryChanged) {
       notifyListeners();
-    } else if (_backupDay != workLogDateKey(now) &&
-        !(_backupTimer?.isActive ?? false)) {
+    } else if (_backupDay != day && !(_backupTimer?.isActive ?? false)) {
       // A new calendar day still needs its backup even without business edits.
       _syncBackup();
     }

@@ -57,7 +57,7 @@ void main() {
           'attributes': {'italic': true},
         },
         {
-          'insert': '标题',
+          'insert': '标  题\t\u0085　',
           'attributes': {'underline': true},
         },
         {
@@ -79,7 +79,7 @@ void main() {
       ];
       final original = document.toString();
       final result = transformJournalDocument(document, operation);
-      expect(plain(result), '　\u0085 \t标题\n正文 hello world\n列表项\n\n\uFFFC\n');
+      expect(plain(result), '标  题\n正文 hello world\n列表项\n\n\uFFFC\n');
       expect(result.any((op) => op['attributes']?['underline'] == true), true);
       expect(result.any((op) => op['attributes']?['header'] == 2), true);
       expect(
