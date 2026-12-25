@@ -14,9 +14,11 @@ class JournalTableData {
     required this.columns,
     required this.rows,
     this.headerBold = true,
+    this.firstColumnSingleLine = false,
   });
   final String id;
   final bool headerBold;
+  final bool firstColumnSingleLine;
   final int columns;
   final List<JournalTableRow> rows;
 
@@ -52,6 +54,7 @@ class JournalTableData {
     return JournalTableData(
       id: data['id'] as String,
       headerBold: data['headerBold'] as bool? ?? true,
+      firstColumnSingleLine: data['firstColumnSingleLine'] == true,
       columns: columns,
       rows: rows,
     );
@@ -61,45 +64,47 @@ class JournalTableData {
     'id': id,
     'columns': columns,
     if (!headerBold) 'headerBold': false,
+    if (firstColumnSingleLine) 'firstColumnSingleLine': true,
     'rows': rows.map((r) => r.toJson()).toList(),
   });
   String get plainText => rows.map((r) => r.cells.join(' ')).join('\n');
 
+  JournalTableData _copyWith({
+    int? columns,
+    List<JournalTableRow>? rows,
+    bool? headerBold,
+    bool? firstColumnSingleLine,
+  }) => JournalTableData(
+    id: id,
+    columns: columns ?? this.columns,
+    rows: rows ?? this.rows,
+    headerBold: headerBold ?? this.headerBold,
+    firstColumnSingleLine: firstColumnSingleLine ?? this.firstColumnSingleLine,
+  );
+
+  JournalTableData toggleFirstColumnSingleLine() =>
+      _copyWith(firstColumnSingleLine: !firstColumnSingleLine);
+
   // Whole-document operations transform every cell. Rebuild each row once.
-  JournalTableData mapCells(String Function(String) transform) =>
-      JournalTableData(
-        id: id,
-        columns: columns,
-        headerBold: headerBold,
-        rows: [
-          for (final row in rows)
-            JournalTableRow(
-              id: row.id,
-              cells: row.cells.map(transform).toList(),
-            ),
-        ],
-      );
+  JournalTableData mapCells(String Function(String) transform) => _copyWith(
+    rows: [
+      for (final row in rows)
+        JournalTableRow(id: row.id, cells: row.cells.map(transform).toList()),
+    ],
+  );
 
-  JournalTableData edit(String rowId, int column, String text) =>
-      JournalTableData(
-        id: id,
-        headerBold: headerBold,
-        columns: columns,
-        rows: rows.map((row) {
-          if (row.id != rowId) return row;
-          final cells = List<String>.from(row.cells)..[column] = text;
-          return JournalTableRow(id: row.id, cells: cells);
-        }).toList(),
-      );
+  JournalTableData edit(String rowId, int column, String text) => _copyWith(
+    rows: rows.map((row) {
+      if (row.id != rowId) return row;
+      final cells = List<String>.from(row.cells)..[column] = text;
+      return JournalTableRow(id: row.id, cells: cells);
+    }).toList(),
+  );
 
-  JournalTableData withoutBold() =>
-      JournalTableData(id: id, columns: columns, rows: rows, headerBold: false);
+  JournalTableData withoutBold() => _copyWith(headerBold: false);
 
   // The final row is kept empty so the embed always remains decodable.
-  JournalTableData removeRow(String rowId) => JournalTableData(
-    id: id,
-    headerBold: headerBold,
-    columns: columns,
+  JournalTableData removeRow(String rowId) => _copyWith(
     rows: rows.length == 1
         ? [JournalTableRow(id: rows.first.id, cells: List.filled(columns, ''))]
         : rows.where((row) => row.id != rowId).toList(),
@@ -107,10 +112,8 @@ class JournalTableData {
 
   JournalTableData removeColumn(int column) {
     if (column < 0 || column >= columns || columns == 1) return this;
-    return JournalTableData(
-      id: id,
+    return _copyWith(
       columns: columns - 1,
-      headerBold: headerBold,
       rows: rows
           .map(
             (row) => JournalTableRow(
@@ -124,9 +127,7 @@ class JournalTableData {
 
   JournalTableData insertColumnAfter(int column) {
     if (column < 0 || column >= columns || columns >= 12) return this;
-    return JournalTableData(
-      id: id,
-      headerBold: headerBold,
+    return _copyWith(
       columns: columns + 1,
       rows: rows
           .map(
@@ -147,11 +148,6 @@ class JournalTableData {
       index + 1,
       JournalTableRow(id: const Uuid().v4(), cells: cells),
     );
-    return JournalTableData(
-      id: id,
-      columns: columns,
-      rows: next,
-      headerBold: headerBold,
-    );
+    return _copyWith(rows: next);
   }
 }

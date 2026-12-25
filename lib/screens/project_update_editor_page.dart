@@ -32,7 +32,6 @@ class ProjectUpdateEditorPage extends StatefulWidget {
 }
 
 class _ProjectUpdateEditorPageState extends State<ProjectUpdateEditorPage> {
-  static const _defaultTitle = '版本更新';
   static const _pageGutter = 24.0;
   late final _title = TextEditingController(text: widget.update?.version ?? '');
   final _titleFocus = FocusNode(canRequestFocus: false);
@@ -99,7 +98,9 @@ class _ProjectUpdateEditorPageState extends State<ProjectUpdateEditorPage> {
       final current = project.updates
           .where((update) => update.id == _id)
           .firstOrNull;
-      final title = enteredTitle.isNotEmpty ? enteredTitle : _defaultTitle;
+      final title = enteredTitle.isNotEmpty
+          ? enteredTitle
+          : projectUpdateDefaultTitle;
       final items = [...?current?.items];
       final legacy =
           legacyNote ??
@@ -1146,7 +1147,7 @@ class _ProjectUpdateEditorPageState extends State<ProjectUpdateEditorPage> {
                     ),
                     maxLines: null,
                     decoration: InputDecoration(
-                      hintText: update?.version ?? _defaultTitle,
+                      hintText: update?.version ?? projectUpdateDefaultTitle,
                       border: InputBorder.none,
                       isDense: true,
                       contentPadding: EdgeInsets.zero,

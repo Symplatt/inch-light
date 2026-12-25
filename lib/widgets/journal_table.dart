@@ -6,12 +6,24 @@ import '../utils/clipboard.dart';
 import '../utils/journal_markdown.dart';
 import 'app_dialog.dart';
 
+final _lineBreak = RegExp(r'[\r\n\u2028\u2029]');
+
+String _cellText(JournalTableData data, JournalTableRow row, int column) {
+  final text = row.cells[column];
+  // Imported Markdown cells may contain explicit breaks. Keep them in the
+  // document when toggling the layout, but measure and display a single line.
+  return column == 0 && data.firstColumnSingleLine
+      ? text.replaceAll(_lineBreak, ' ')
+      : text;
+}
+
 List<double> journalTableWidths(
   JournalTableData data,
   double available,
   TextScaler scaler, {
   double fontSize = 18,
   double letterSpacing = .5,
+  TextStyle baseStyle = const TextStyle(),
 }) {
   // Match the actual TextField letter spacing; otherwise a measured line can
   // wrap before the column receives the spare width from its neighbours.
@@ -23,8 +35,8 @@ List<double> journalTableWidths(
     for (var r = 0; r < data.rows.length; r++) {
       final painter = TextPainter(
         text: TextSpan(
-          text: data.rows[r].cells[c],
-          style: TextStyle(
+          text: _cellText(data, data.rows[r], c),
+          style: baseStyle.copyWith(
             fontSize: r == 0 ? fontSize : fontSize * 17 / 18,
             letterSpacing: letterSpacing,
             fontWeight: r == 0 && data.headerBold
@@ -35,17 +47,41 @@ List<double> journalTableWidths(
         textDirection: TextDirection.ltr,
         textScaler: scaler,
       )..layout();
-      if (painter.width + 16 > width) width = painter.width + 16;
+      // EditableText reserves space for the caret even at the end of a line.
+      final padding = c == 0 && data.firstColumnSingleLine ? 20 : 16;
+      if (painter.width + padding > width) width = painter.width + padding;
       painter.dispose();
     }
     return width;
   });
-  if (initial * data.columns > available) {
+  if (data.firstColumnSingleLine) {
+    final first = natural.first.ceilToDouble();
+    if (data.columns == 1) return [first < available ? available : first];
+    return [
+      first,
+      ..._distributeWidths(
+        natural.sublist(1),
+        available - first,
+        initial,
+        maximum,
+      ),
+    ];
+  }
+  return _distributeWidths(natural, available, initial, maximum);
+}
+
+List<double> _distributeWidths(
+  List<double> natural,
+  double available,
+  double initial,
+  double maximum,
+) {
+  if (initial * natural.length > available) {
     return natural.map((w) => w.clamp(initial, maximum)).toList();
   }
-  final equal = available / data.columns;
+  final equal = available / natural.length;
   if (natural.every((w) => w <= equal) || natural.every((w) => w >= equal)) {
-    return List.filled(data.columns, equal);
+    return List.filled(natural.length, equal);
   }
   // Redistribute only the spare width in short columns; total table width stays
   // fixed on screen. Once every column needs its share, use equal widths again.
@@ -206,19 +242,17 @@ class _JournalTableState extends State<JournalTable> {
     for (final row in _data.rows) {
       for (var c = 0; c < _data.columns; c++) {
         final key = _key(row.id, c);
+        final text = _cellText(_data, row, c);
         final controller = _controllers.putIfAbsent(
           key,
-          () => TextEditingController(text: row.cells[c]),
+          () => TextEditingController(text: text),
         );
         _focus.putIfAbsent(key, () => FocusNode()..addListener(_focusChanged));
-        if (controller.text != row.cells[c]) {
+        if (controller.text != text) {
           controller.value = TextEditingValue(
-            text: row.cells[c],
+            text: text,
             selection: TextSelection.collapsed(
-              offset: controller.selection.extentOffset.clamp(
-                0,
-                row.cells[c].length,
-              ),
+              offset: controller.selection.extentOffset.clamp(0, text.length),
             ),
           );
         }
@@ -311,7 +345,17 @@ class _JournalTableState extends State<JournalTable> {
   }
 
   Future<void> _tableAction(String action) async {
-    setState(() => _menuOpen = false);
+    setState(() {
+      _menuOpen = false;
+      if (action == 'firstColumnSingleLine') {
+        _data = _data.toggleFirstColumnSingleLine();
+        _sync();
+      }
+    });
+    if (action == 'firstColumnSingleLine') {
+      widget.onChanged(_data);
+      return;
+    }
     if (action == 'delete') {
       widget.onDelete?.call();
       return;
@@ -353,12 +397,14 @@ class _JournalTableState extends State<JournalTable> {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final scaler = MediaQuery.textScalerOf(context);
+      final baseStyle = Theme.of(context).textTheme.bodyLarge!;
       final configuration = (
         _data.encode(),
         constraints.maxWidth,
         scaler,
         widget.fontSize,
         widget.letterSpacing,
+        baseStyle,
       );
       if (configuration != _widthConfiguration) {
         _widthConfiguration = configuration;
@@ -368,6 +414,7 @@ class _JournalTableState extends State<JournalTable> {
           scaler,
           fontSize: widget.fontSize,
           letterSpacing: widget.letterSpacing,
+          baseStyle: baseStyle,
         );
       }
       final widths = _widths!;
@@ -480,8 +527,18 @@ class _JournalTableState extends State<JournalTable> {
                                     color: const Color(0xFF3D3D3D),
                                     height: widget.lineHeight,
                                   ),
-                                  maxLines: null,
-                                  textInputAction: TextInputAction.newline,
+                                  maxLines:
+                                      c == 0 && _data.firstColumnSingleLine
+                                      ? 1
+                                      : null,
+                                  textInputAction:
+                                      c == 0 && _data.firstColumnSingleLine
+                                      ? TextInputAction.next
+                                      : TextInputAction.newline,
+                                  onSubmitted:
+                                      c == 0 && _data.firstColumnSingleLine
+                                      ? (_) => _newRow(_data.rows[r].id)
+                                      : null,
                                   decoration: const InputDecoration(
                                     isDense: true,
                                     border: InputBorder.none,
@@ -517,15 +574,30 @@ class _JournalTableState extends State<JournalTable> {
                 requestFocus: false,
                 onOpened: () {
                   setState(() => _menuOpen = true);
-                  if (_headerFocused)
+                  if (_headerFocused) {
                     FocusManager.instance.primaryFocus?.unfocus();
+                  }
                 },
                 onCanceled: () => setState(() => _menuOpen = false),
                 onSelected: _tableAction,
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'copy', child: Text('复制表格')),
-                  PopupMenuItem(value: 'delete', child: Text('删除表格')),
-                  PopupMenuItem(value: 'moveDown', child: Text('下移一行')),
+                itemBuilder: (_) => [
+                  const PopupMenuItem(value: 'copy', child: Text('复制表格')),
+                  const PopupMenuItem(value: 'delete', child: Text('删除表格')),
+                  const PopupMenuItem(value: 'moveDown', child: Text('下移一行')),
+                  PopupMenuItem(
+                    value: 'firstColumnSingleLine',
+                    child: Row(
+                      children: [
+                        const Expanded(child: Text('首列单行')),
+                        SizedBox(
+                          width: 24,
+                          child: _data.firstColumnSingleLine
+                              ? const Icon(Icons.check, size: 18)
+                              : null,
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
                 child: const Material(
                   elevation: 2,

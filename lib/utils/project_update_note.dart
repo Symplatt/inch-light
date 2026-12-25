@@ -3,6 +3,8 @@ import '../models/project_updates.dart';
 import 'journal_markdown.dart';
 import 'journal_operations.dart';
 
+const projectUpdateDefaultTitle = '版本更新';
+
 const projectUpdateCleanupOperations = [
   JournalOperation.removeLeadingPunctuation,
   JournalOperation.clearBlankLines,
@@ -103,8 +105,13 @@ String projectUpdateToMarkdown(UpdateProject project, ProjectUpdate update) {
 }
 
 String _projectUpdateMarkdown(UpdateProject project, ProjectUpdate update) {
-  if (update.items.isEmpty) return _exportMarkdown(_legacyNote(update));
-  final sections = <String>['# ${update.version.trim().replaceAll('\n', ' ')}'];
+  final title = update.version == projectUpdateDefaultTitle
+      ? '${project.name}$projectUpdateDefaultTitle'
+      : update.version;
+  if (update.items.isEmpty) {
+    return _exportMarkdown(_legacyNote(update), title: title);
+  }
+  final sections = <String>['# ${title.trim().replaceAll('\n', ' ')}'];
   for (final group in _updateGroups(project, update)) {
     sections.add(
       '${group.child == null ? '##' : '###'} ${group.child?.name ?? group.module.name}',
@@ -113,7 +120,7 @@ String _projectUpdateMarkdown(UpdateProject project, ProjectUpdate update) {
     for (final (index, item) in group.items.indexed) {
       // A historical title remains prose inside its item instead of becoming
       // another heading alongside the configured module hierarchy.
-      final body = _exportMarkdown(item.note, grouped: true);
+      final body = _exportMarkdown(item.note);
       entries.add(_numberUpdateBody(body, index + 1));
     }
     if (entries.isNotEmpty) sections.add(entries.join('\n\n'));
@@ -121,9 +128,10 @@ String _projectUpdateMarkdown(UpdateProject project, ProjectUpdate update) {
   return sections.join('\n\n');
 }
 
-String _exportMarkdown(JournalEntry note, {bool grouped = false}) {
+String _exportMarkdown(JournalEntry note, {String? title}) {
   var document = <dynamic>[
-    if (grouped && note.title.trim().isNotEmpty) {'insert': '${note.title}\n'},
+    if (title == null && note.title.trim().isNotEmpty)
+      {'insert': '${note.title}\n'},
     ...note.document,
   ];
   for (final operation in projectUpdateCleanupOperations) {
@@ -132,7 +140,7 @@ String _exportMarkdown(JournalEntry note, {bool grouped = false}) {
   return journalToMarkdown(
     JournalEntry(
       id: note.id,
-      title: grouped ? '' : note.title,
+      title: title ?? '',
       titleBold: note.titleBold,
       document: document,
       createdAt: note.createdAt,

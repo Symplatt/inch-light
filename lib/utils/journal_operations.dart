@@ -103,7 +103,7 @@ bool _space(_Atom atom) =>
 
 bool _spacedSymbol(dynamic value) => value is String && _symbol.hasMatch(value);
 
-List<_Atom> _normalize(List<_Atom> atoms) {
+List<_Atom> _trimCodeEdges(List<_Atom> atoms) {
   // Code spans are opaque except for whitespace at their two boundaries.
   // A span can cross bold/italic delta runs, so group by the code attribute.
   final trimmed = <_Atom>[];
@@ -127,24 +127,39 @@ List<_Atom> _normalize(List<_Atom> atoms) {
     trimmed.addAll(atoms.sublist(start, last));
     i = end;
   }
-  // The spacing pass also drops leading and trailing runs.
-  atoms = trimmed;
+  return trimmed;
+}
+
+List<_Atom> _normalize(List<_Atom> atoms, {bool heading = false}) {
+  if (!heading) atoms = _trimCodeEdges(atoms);
   final out = <_Atom>[];
   for (var i = 0; i < atoms.length; i++) {
     final atom = atoms[i];
-    if (atom.attributes['code'] == true) {
+    if (!heading && atom.attributes['code'] == true) {
       out.add(atom);
       continue;
     }
     if (_space(atom)) {
       var next = i + 1;
-      while (next < atoms.length && _space(atoms[next])) {
+      while (next < atoms.length &&
+          _space(atoms[next]) &&
+          (heading || atoms[next].attributes['code'] != true)) {
         next++;
       }
-      if (out.isNotEmpty &&
-          next < atoms.length &&
-          out.last.attributes['code'] != true &&
-          atoms[next].attributes['code'] != true) {
+      if (out.isEmpty || next == atoms.length) {
+        i = next - 1;
+        continue;
+      }
+      final leftCode = out.last.attributes['code'] == true;
+      final rightCode = atoms[next].attributes['code'] == true;
+      if (leftCode &&
+          rightCode &&
+          atoms.getRange(i, next).any((a) => a.attributes['code'] != true)) {
+        // Keep a non-code run so Delta cannot coalesce the two code spans.
+        out.add(_Atom(' ', atom.attributes)..attributes.remove('code'));
+      } else if (heading) {
+        out.addAll(atoms.getRange(i, next));
+      } else if (!leftCode && !rightCode) {
         final left = out.last.value;
         final right = atoms[next].value;
         // English punctuation retains ordinary separation ("hello, world").
@@ -165,7 +180,8 @@ List<_Atom> _normalize(List<_Atom> atoms) {
       i = next - 1;
       continue;
     }
-    if (out.isNotEmpty &&
+    if (!heading &&
+        out.isNotEmpty &&
         out.last.attributes['code'] != true &&
         !_space(out.last) &&
         (_spacedSymbol(out.last.value) ||
@@ -598,20 +614,10 @@ List<dynamic> transformJournalDocument(
       );
     }
     if (operation == JournalOperation.normalizeSpaces) {
-      if (line.attributes.containsKey('header')) {
-        // Headings only lose edge whitespace; retain internal spacing and styles.
-        var start = 0;
-        var end = line.atoms.length;
-        while (start < end && _space(line.atoms[start])) {
-          start++;
-        }
-        while (end > start && _space(line.atoms[end - 1])) {
-          end--;
-        }
-        line.atoms = line.atoms.sublist(start, end);
-      } else {
-        line.atoms = _normalize(line.atoms);
-      }
+      line.atoms = _normalize(
+        line.atoms,
+        heading: line.attributes.containsKey('header'),
+      );
     }
   }
   if (operation == JournalOperation.shuffleBullets) {

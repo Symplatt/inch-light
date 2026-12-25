@@ -129,6 +129,17 @@ class _ProjectUpdatesPageState extends State<ProjectUpdatesPage> {
       ...originalOrder.where((project) => pendingIds.contains(project.id)),
       ...originalOrder.where((project) => !pendingIds.contains(project.id)),
     ];
+    const itemStyle = TextStyle(fontSize: 14, fontWeight: FontWeight.w400);
+    final numberMeasure = TextPainter(
+      text: TextSpan(
+        text: '${projects.length}.',
+        style: Theme.of(context).textTheme.bodyMedium!.merge(itemStyle),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final numberWidth = numberMeasure.width.ceilToDouble() + 12;
+    numberMeasure.dispose();
     final result = await showDialog<({String id, String action})>(
       context: context,
       builder: (ctx) => AppAlertDialog(
@@ -152,7 +163,7 @@ class _ProjectUpdatesPageState extends State<ProjectUpdatesPage> {
             shrinkWrap: true,
             padding: EdgeInsets.zero,
             children: [
-              for (final project in projects)
+              for (final (index, project) in projects.indexed)
                 DirectionalDismissible(
                   key: ValueKey(project.id),
                   direction: DismissDirection.endToStart,
@@ -166,22 +177,31 @@ class _ProjectUpdatesPageState extends State<ProjectUpdatesPage> {
                     dense: true,
                     minTileHeight: 40,
                     minVerticalPadding: 0,
-                    title: Text.rich(
-                      TextSpan(
-                        text: project.name,
-                        children: [
-                          if (pendingIds.contains(project.id))
-                            const TextSpan(
-                              text: '\u00A0·',
-                              style: TextStyle(color: AppColors.textGrey),
-                              semanticsLabel: '，有未完成更新',
+                    title: Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        SizedBox(
+                          width: numberWidth,
+                          child: Text('${index + 1}.', style: itemStyle),
+                        ),
+                        Expanded(
+                          child: Text.rich(
+                            TextSpan(
+                              text: project.name,
+                              children: [
+                                if (pendingIds.contains(project.id))
+                                  const TextSpan(
+                                    text: '\u00A0·',
+                                    style: TextStyle(color: AppColors.textGrey),
+                                    semanticsLabel: '，有未完成更新',
+                                  ),
+                              ],
                             ),
-                        ],
-                      ),
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w400,
-                      ),
+                            style: itemStyle,
+                          ),
+                        ),
+                      ],
                     ),
                     onTap: () =>
                         Navigator.pop(ctx, (id: project.id, action: 'select')),

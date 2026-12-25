@@ -448,7 +448,7 @@ class _TextLineState extends State<TextLine> {
       final child = _getTextSpanFromNode(
         defaultStyles,
         node,
-        widget.line.style,
+        lineStyle,
         textSpanBuilder,
       );
       final isNodeInComposingRange =
@@ -660,7 +660,7 @@ class _TextLineState extends State<TextLine> {
   InlineSpan _getTextSpanFromNode(
     DefaultStyles defaultStyles,
     Node node,
-    Style lineStyle,
+    TextStyle lineStyle,
     TextSpanBuilder textSpanBuilder,
   ) {
     final textNode = node as leaf.QuillText;
@@ -668,12 +668,32 @@ class _TextLineState extends State<TextLine> {
     final isLink =
         nodeStyle.containsKey(Attribute.link.key) &&
         nodeStyle.attributes[Attribute.link.key]!.value != null;
-    final style = _getInlineTextStyle(
+    var style = _getInlineTextStyle(
       nodeStyle,
       defaultStyles,
-      lineStyle,
+      widget.line.style,
       isLink,
     );
+    // Keep the editable space and both code insets. Only its advance changes,
+    // so selection, composing ranges and clipboard offsets stay unchanged.
+    bool isCode(Node? n) =>
+        n is leaf.QuillText &&
+        n.style.attributes[Attribute.inlineCode.key]?.value == true;
+    if (textNode.value == ' ' &&
+        !isCode(node) &&
+        isCode(node.previous) &&
+        isCode(node.next)) {
+      final resolved = lineStyle.merge(style);
+      final space = TextPainter(
+        text: TextSpan(text: ' ', style: resolved),
+        textDirection: widget.textDirection,
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      style = style.copyWith(
+        letterSpacing: (resolved.letterSpacing ?? 0) - space.width / 2,
+      );
+      space.dispose();
+    }
     if (widget.controller.config.requireScriptFontFeatures == false &&
         textNode.value.isNotEmpty) {
       if (nodeStyle.containsKey(Attribute.script.key)) {
