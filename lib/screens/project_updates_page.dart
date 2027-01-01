@@ -117,17 +117,19 @@ class _ProjectUpdatesPageState extends State<ProjectUpdatesPage> {
       (project) => project.name,
       compareFirst: (a, b) => b.editedAt.compareTo(a.editedAt),
     );
-    final pendingIds = originalOrder
-        .where(
-          (project) => project.updates.any(
-            (update) => !update.completed && projectUpdateHasContent(update),
-          ),
-        )
-        .map((project) => project.id)
-        .toSet();
+    final pendingWords = <String, int>{};
+    for (final project in originalOrder) {
+      for (final update in project.updates) {
+        if (update.completed || !projectUpdateHasContent(update)) continue;
+        pendingWords[project.id] =
+            (pendingWords[project.id] ?? 0) + projectUpdateWordCount(update);
+      }
+    }
     final projects = [
-      ...originalOrder.where((project) => pendingIds.contains(project.id)),
-      ...originalOrder.where((project) => !pendingIds.contains(project.id)),
+      ...originalOrder.where((project) => pendingWords.containsKey(project.id)),
+      ...originalOrder.where(
+        (project) => !pendingWords.containsKey(project.id),
+      ),
     ];
     const itemStyle = TextStyle(fontSize: 14, fontWeight: FontWeight.w400);
     final numberMeasure = TextPainter(
@@ -190,11 +192,13 @@ class _ProjectUpdatesPageState extends State<ProjectUpdatesPage> {
                             TextSpan(
                               text: project.name,
                               children: [
-                                if (pendingIds.contains(project.id))
-                                  const TextSpan(
-                                    text: '\u00A0·',
-                                    style: TextStyle(color: AppColors.textGrey),
-                                    semanticsLabel: '，有未完成更新',
+                                if (pendingWords[project.id] case final count?)
+                                  TextSpan(
+                                    text: '\u00A0$count',
+                                    style: const TextStyle(
+                                      color: Color(0xFF999999),
+                                    ),
+                                    semanticsLabel: '，未完成更新共 $count 字',
                                   ),
                               ],
                             ),

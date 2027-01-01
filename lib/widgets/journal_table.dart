@@ -12,7 +12,7 @@ String _cellText(JournalTableData data, JournalTableRow row, int column) {
   final text = row.cells[column];
   // Imported Markdown cells may contain explicit breaks. Keep them in the
   // document when toggling the layout, but measure and display a single line.
-  return column == 0 && data.firstColumnSingleLine
+  return data.singleLineColumns.contains(column)
       ? text.replaceAll(_lineBreak, ' ')
       : text;
 }
@@ -48,26 +48,40 @@ List<double> journalTableWidths(
         textScaler: scaler,
       )..layout();
       // EditableText reserves space for the caret even at the end of a line.
-      final padding = c == 0 && data.firstColumnSingleLine ? 20 : 16;
+      final padding = data.singleLineColumns.contains(c) ? 20 : 16;
       if (painter.width + padding > width) width = painter.width + padding;
       painter.dispose();
     }
     return width;
   });
-  if (data.firstColumnSingleLine) {
-    final first = natural.first.ceilToDouble();
-    if (data.columns == 1) return [first < available ? available : first];
-    return [
-      first,
-      ..._distributeWidths(
-        natural.sublist(1),
-        available - first,
-        initial,
-        maximum,
-      ),
-    ];
+  if (data.singleLineColumns.isEmpty) {
+    return _distributeWidths(natural, available, initial, maximum);
   }
-  return _distributeWidths(natural, available, initial, maximum);
+  // Reserve the full measured widths before sharing space among wrapping cells.
+  final flexible = <int>[];
+  var remaining = available;
+  for (var c = 0; c < data.columns; c++) {
+    if (data.singleLineColumns.contains(c)) {
+      natural[c] = natural[c].ceilToDouble();
+      remaining -= natural[c];
+    } else {
+      flexible.add(c);
+    }
+  }
+  if (flexible.isEmpty) {
+    final extra = remaining > 0 ? remaining / data.columns : 0.0;
+    return natural.map((width) => width + extra).toList();
+  }
+  final widths = _distributeWidths(
+    [for (final c in flexible) natural[c]],
+    remaining,
+    initial,
+    maximum,
+  );
+  for (final (index, c) in flexible.indexed) {
+    natural[c] = widths[index];
+  }
+  return natural;
 }
 
 List<double> _distributeWidths(
@@ -344,18 +358,16 @@ class _JournalTableState extends State<JournalTable> {
     });
   }
 
-  Future<void> _tableAction(String action) async {
+  void _toggleSingleLine(int column) {
     setState(() {
-      _menuOpen = false;
-      if (action == 'firstColumnSingleLine') {
-        _data = _data.toggleFirstColumnSingleLine();
-        _sync();
-      }
+      _data = _data.toggleSingleLine(column);
+      _sync();
     });
-    if (action == 'firstColumnSingleLine') {
-      widget.onChanged(_data);
-      return;
-    }
+    widget.onChanged(_data);
+  }
+
+  Future<void> _tableAction(String action) async {
+    setState(() => _menuOpen = false);
     if (action == 'delete') {
       widget.onDelete?.call();
       return;
@@ -470,6 +482,17 @@ class _JournalTableState extends State<JournalTable> {
                                         buttonItems: [
                                           ...state.contextMenuButtonItems,
                                           ContextMenuButtonItem(
+                                            label:
+                                                _data.singleLineColumns
+                                                    .contains(c)
+                                                ? '本列单行 ✓'
+                                                : '本列单行',
+                                            onPressed: () {
+                                              state.hideToolbar();
+                                              _toggleSingleLine(c);
+                                            },
+                                          ),
+                                          ContextMenuButtonItem(
                                             label: '删除该行',
                                             onPressed: () {
                                               state.hideToolbar();
@@ -527,16 +550,15 @@ class _JournalTableState extends State<JournalTable> {
                                     color: const Color(0xFF3D3D3D),
                                     height: widget.lineHeight,
                                   ),
-                                  maxLines:
-                                      c == 0 && _data.firstColumnSingleLine
+                                  maxLines: _data.singleLineColumns.contains(c)
                                       ? 1
                                       : null,
                                   textInputAction:
-                                      c == 0 && _data.firstColumnSingleLine
+                                      _data.singleLineColumns.contains(c)
                                       ? TextInputAction.next
                                       : TextInputAction.newline,
                                   onSubmitted:
-                                      c == 0 && _data.firstColumnSingleLine
+                                      _data.singleLineColumns.contains(c)
                                       ? (_) => _newRow(_data.rows[r].id)
                                       : null,
                                   decoration: const InputDecoration(
@@ -584,20 +606,6 @@ class _JournalTableState extends State<JournalTable> {
                   const PopupMenuItem(value: 'copy', child: Text('复制表格')),
                   const PopupMenuItem(value: 'delete', child: Text('删除表格')),
                   const PopupMenuItem(value: 'moveDown', child: Text('下移一行')),
-                  PopupMenuItem(
-                    value: 'firstColumnSingleLine',
-                    child: Row(
-                      children: [
-                        const Expanded(child: Text('首列单行')),
-                        SizedBox(
-                          width: 24,
-                          child: _data.firstColumnSingleLine
-                              ? const Icon(Icons.check, size: 18)
-                              : null,
-                        ),
-                      ],
-                    ),
-                  ),
                 ],
                 child: const Material(
                   elevation: 2,

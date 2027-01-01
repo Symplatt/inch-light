@@ -201,7 +201,18 @@ final _pairedPunctuation = RegExp(
   unicode: true,
 );
 
+bool _standaloneDots(List<_Atom> atoms) {
+  var dots = 0;
+  for (final atom in atoms) {
+    if (_space(atom)) continue;
+    if (atom.value != '.') return false;
+    dots++;
+  }
+  return dots >= 3;
+}
+
 List<_Atom> _removeLeadingPunctuation(List<_Atom> atoms) {
+  if (_standaloneDots(atoms)) return atoms;
   var leading = true;
   final cleaned = atoms.where((atom) {
     if (!leading) return true;
@@ -214,10 +225,10 @@ List<_Atom> _removeLeadingPunctuation(List<_Atom> atoms) {
     if (value is String &&
         _punctuation.hasMatch(value) &&
         !_pairedPunctuation.hasMatch(value) &&
-        !['"', "'", '＂', '＇', '<', '>'].contains(value)) {
+        !['"', "'", '＂', '＇', '<', '>', '—', '―', '…'].contains(value)) {
       return false;
     }
-    // An opening quote/bracket is meaningful content; do not clean inside it.
+    // A quote, dash or ellipsis can be the start of the paragraph itself.
     leading = false;
     return true;
   }).toList();
@@ -235,7 +246,7 @@ bool _closingMark(_Atom atom) =>
     RegExp(r'''^[\p{Pe}\p{Pf}"'＂＇」』]$''', unicode: true).hasMatch(atom.value);
 
 bool _sentenceTerminator(dynamic value) =>
-    value is String && RegExp(r'^[。.!?！？…]$').hasMatch(value);
+    value is String && RegExp(r'^[。.!?！？…—―]$').hasMatch(value);
 
 bool _sentenceBeforePair(List<_Atom> atoms, int end) {
   const openingFor = {
@@ -328,6 +339,7 @@ void _normalizeSentenceEnding(List<_Atom> atoms, {bool omitPeriod = false}) {
   }
 
   if (omitPeriod) {
+    if (_standaloneDots(atoms)) return;
     while (last >= 0 &&
         atoms[last].attributes['code'] != true &&
         ['。', '.'].contains(atoms[last].value)) {

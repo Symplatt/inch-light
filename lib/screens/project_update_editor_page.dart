@@ -1050,9 +1050,7 @@ class _ProjectUpdateEditorPageState extends State<ProjectUpdateEditorPage> {
         update != null && items.isEmpty && projectUpdateHasContent(update)
         ? update.content
         : null;
-    final wordCount = items.isEmpty
-        ? (update == null ? 0 : projectUpdateNote(project, update).wordCount)
-        : items.fold<int>(0, (count, item) => count + item.note.wordCount);
+    final wordCount = update == null ? 0 : projectUpdateWordCount(update);
     final groupIds = [
       for (final module in project.modules) ...[
         module.id,

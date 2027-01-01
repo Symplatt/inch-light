@@ -23,6 +23,10 @@ bool projectUpdateHasContent(ProjectUpdate update) => update.items.isNotEmpty
     ? update.items.any(projectUpdateItemHasContent)
     : update.note?.hasBodyContent ?? update.content.trim().isNotEmpty;
 
+int projectUpdateWordCount(ProjectUpdate update) => update.items.isEmpty
+    ? _legacyNote(update).wordCount
+    : update.items.fold<int>(0, (count, item) => count + item.note.wordCount);
+
 // Direct items use the null child key. Keep insertion order inside each
 // group and let the current module configuration determine display order.
 Map<String, Map<String?, List<ProjectUpdateItem>>> groupProjectUpdateItems(

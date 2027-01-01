@@ -14,11 +14,11 @@ class JournalTableData {
     required this.columns,
     required this.rows,
     this.headerBold = true,
-    this.firstColumnSingleLine = false,
+    this.singleLineColumns = const {},
   });
   final String id;
   final bool headerBold;
-  final bool firstColumnSingleLine;
+  final Set<int> singleLineColumns;
   final int columns;
   final List<JournalTableRow> rows;
 
@@ -54,7 +54,13 @@ class JournalTableData {
     return JournalTableData(
       id: data['id'] as String,
       headerBold: data['headerBold'] as bool? ?? true,
-      firstColumnSingleLine: data['firstColumnSingleLine'] == true,
+      singleLineColumns: {
+        // Tables saved in 3.29.0 had a switch for column zero only.
+        if (data['firstColumnSingleLine'] == true) 0,
+        if (data['singleLineColumns'] case final List indices)
+          for (final index in indices.whereType<int>())
+            if (index >= 0 && index < columns) index,
+      },
       columns: columns,
       rows: rows,
     );
@@ -64,7 +70,8 @@ class JournalTableData {
     'id': id,
     'columns': columns,
     if (!headerBold) 'headerBold': false,
-    if (firstColumnSingleLine) 'firstColumnSingleLine': true,
+    if (singleLineColumns.isNotEmpty)
+      'singleLineColumns': singleLineColumns.toList()..sort(),
     'rows': rows.map((r) => r.toJson()).toList(),
   });
   String get plainText => rows.map((r) => r.cells.join(' ')).join('\n');
@@ -73,17 +80,21 @@ class JournalTableData {
     int? columns,
     List<JournalTableRow>? rows,
     bool? headerBold,
-    bool? firstColumnSingleLine,
+    Set<int>? singleLineColumns,
   }) => JournalTableData(
     id: id,
     columns: columns ?? this.columns,
     rows: rows ?? this.rows,
     headerBold: headerBold ?? this.headerBold,
-    firstColumnSingleLine: firstColumnSingleLine ?? this.firstColumnSingleLine,
+    singleLineColumns: singleLineColumns ?? this.singleLineColumns,
   );
 
-  JournalTableData toggleFirstColumnSingleLine() =>
-      _copyWith(firstColumnSingleLine: !firstColumnSingleLine);
+  JournalTableData toggleSingleLine(int column) {
+    if (column < 0 || column >= columns) return this;
+    final next = {...singleLineColumns};
+    if (!next.remove(column)) next.add(column);
+    return _copyWith(singleLineColumns: next);
+  }
 
   // Whole-document operations transform every cell. Rebuild each row once.
   JournalTableData mapCells(String Function(String) transform) => _copyWith(
@@ -114,6 +125,10 @@ class JournalTableData {
     if (column < 0 || column >= columns || columns == 1) return this;
     return _copyWith(
       columns: columns - 1,
+      singleLineColumns: {
+        for (final c in singleLineColumns)
+          if (c != column) c > column ? c - 1 : c,
+      },
       rows: rows
           .map(
             (row) => JournalTableRow(
@@ -129,6 +144,9 @@ class JournalTableData {
     if (column < 0 || column >= columns || columns >= 12) return this;
     return _copyWith(
       columns: columns + 1,
+      singleLineColumns: {
+        for (final c in singleLineColumns) c > column ? c + 1 : c,
+      },
       rows: rows
           .map(
             (row) => JournalTableRow(
